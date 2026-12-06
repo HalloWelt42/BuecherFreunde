@@ -7,6 +7,7 @@
   import { blattrand } from "../../lib/leser/blattrand.svelte";
   import { GROESSE, klemme, oderVorgabe, vorgabeThema, ZEILEN } from "../../lib/leser/darstellung";
   import { blattbreite } from "../../lib/leser/leseraum.svelte";
+  import { KapitelstartFehler } from "../../lib/leser/epub/kapitelstart";
   import { EpubAnzeige, type Epubstand, type Seitenmass } from "../../lib/leser/epub/anzeige";
   import { breite, randfarbe, type Epubdarstellung } from "../../lib/leser/epub/stile";
   import { leseart } from "../../lib/leser/leseart.svelte";
@@ -83,17 +84,18 @@
     if (!flaeche) return;
     fehler = null;
     anzeige?.schliesse();
-    anzeige = new EpubAnzeige(flaeche, d, mass, {
+    const a = new EpubAnzeige(flaeche, d, mass, {
       beiStand: gerueckt, beiTaste: taste, mitte: () => sitzung.tippeMitte(), klick: () => sitzung.schalteLeisten(), belegt: (p) => sitzung.belegt(p), geladen: (doc) => quelle?.geladen(doc), maus: (e) => zeige(e), gerollt: () => sitzung.bewegt(),
       beiAuswahl: (a) => nimmAuswahl(sitzung, a && { ...a, ort: schreibweise.prozent(prozent) }) && abwahl(),
     });
+    anzeige = a;
     try {
       const cfi = nenntStelle(start) ? start.cfi : (alt.cfi ?? "");
       const gedacht = nenntStelle(start) ? start.prozent : cfi ? 0 : (alt.percent ?? 0);
       const mitte = gedacht / 100 || (start.seite > 0 && buch.page_count > 0 && fassung.mitBuchtext ? (start.seite - 1) / buch.page_count : 0);
-      await anzeige.oeffne(fassung.datei, cfi);
+      await a.oeffne(fassung.datei, cfi);
+      if (anzeige !== a) return;
       sitzung.kapitel = anzeige.kapitel;
-      const a = anzeige;
       quelle?.zerstoere();
       quelle = new Epubquelle({ view: () => a.ansicht, flaeche, gescrollt: () => art === "scrollen", kapitel: () => sitzung.kapitel, kapitelJetzt: () => sitzung.kapitelJetzt, male: (b) => a.male(b, VORLESESATZ.farbe) });
       sitzung.quelle = quelle;
@@ -136,8 +138,16 @@
       if (mitte > 0) await anzeige.zuAnteil(mitte);
       void anzeige.zeichne(sitzung.markierungen);
       if (start.wort) await suche(start.wort, mitte);
-    } catch {
-      fehler = await ladefehler(fassung.datei);
+    } catch (grund) {
+      if (anzeige !== a) return;
+      if (grund instanceof KapitelstartFehler) {
+        a.schliesse();
+        anzeige = null;
+        fehler = { text: grund.message, dateiDa: true };
+      } else {
+        const hinweis = await ladefehler(fassung.datei);
+        if (anzeige === a) fehler = hinweis;
+      }
     }
   }
 
@@ -252,6 +262,7 @@
     sitzung.code = null;
     codestellen?.beende();
     anzeige?.schliesse();
+    anzeige = null;
     sitzung.griffe = null;
   });
 </script>

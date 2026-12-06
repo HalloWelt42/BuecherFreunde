@@ -8,6 +8,7 @@ import { blaettergesten, type Blaettergriffe } from "../blaettergesten";
 import { VORGABE_STIFT } from "../farben";
 import type { Leseart } from "../fluss/fluss";
 import type { Kapitel } from "../typen";
+import { warteAufKapitel } from "./kapitelstart";
 import { kapitelrand } from "./kapitelrand";
 import { nutzeSchrift, schriftCss } from "../schriften";
 import { einspaltig, epubCss, randfarbe, setzeStil, type Epubdarstellung } from "./stile";
@@ -58,6 +59,7 @@ function flach(toc: FoliateKapitel[], tiefe = 0): Kapitel[] {
 export class EpubAnzeige {
   kapitel: Kapitel[] = [];
   treffer: string[] = [];
+  #abbruch = new AbortController();
   #view: View | null = null;
   /** Regeln der Lesehilfen, an jedes Kapitel gehängt */
   #zusatz = "";
@@ -81,14 +83,19 @@ export class EpubAnzeige {
 
   /** adresse: die Datei, das Original oder eine Übersetzung (BF-71) */
   async oeffne(adresse: string, cfi: string): Promise<void> {
-    const [{ View }, { Overlayer }, antwort] = await Promise.all([import("foliate-js/view.js"), import("foliate-js/overlayer.js"), anfrage(adresse)]);
+    const [{ View }, { Overlayer }, antwort] = await Promise.all([import("foliate-js/view.js"), import("foliate-js/overlayer.js"), anfrage(adresse, { signal: this.#abbruch.signal })]);
     const datei = new File([await antwort.blob()], "buch.epub", { type: "application/epub+zip" });
+    this.#abbruch.signal.throwIfAborted();
     const view = new View();
     this.#view = view;
     this.#overlayer = Overlayer;
     view.style.cssText = "display: block; width: 100%; height: 100%;";
     this.flaeche.replaceChildren(view);
     await view.open(datei);
+    if (this.#abbruch.signal.aborted) {
+      view.close();
+      this.#abbruch.signal.throwIfAborted();
+    }
     this.kapitel = flach(view.book?.toc ?? []);
     view.addEventListener("draw-annotation", (e) => {
       const { draw, annotation } = (e as CustomEvent).detail;
@@ -97,13 +104,14 @@ export class EpubAnzeige {
     view.addEventListener("load", (e) => this.#geladen((e as CustomEvent).detail));
     view.addEventListener("relocate", (e) => this.#gerueckt((e as CustomEvent<FoliateStand>).detail));
     this.#seitenmass();
-    await view.init({ lastLocation: cfi || undefined });
+    await warteAufKapitel(view.init({ lastLocation: cfi || undefined }), this.#abbruch.signal);
     // Gescrollt meldet die Bibliothek die Stelle erst nach einer Ruhe; was am Text hängt, soll gleich mitgehen
     view.renderer?.addEventListener("scroll", () => this.griffe.gerollt());
     this.stile(this.darstellung);
   }
 
   schliesse(): void {
+    this.#abbruch.abort();
     clearTimeout(this.#uhr);
     clearTimeout(this.#umbruch);
     this.#gesten();

@@ -191,8 +191,24 @@ const SICHERHEIT = Object.fromEntries(
   [...readFileSync(resolve(__dirname, "../docker/sicherheit.conf"), "utf-8").matchAll(/^add_header\s+(\S+)\s+"([^"]*)"\s+always;/gm)].map((m) => [m[1], m[2]]),
 );
 
+// Kapitel brauchen Zugriff auf ihr Dokument. Nur WebKit benötigt für die Ereignisse im Kapitel
+// zusätzlich allow-scripts. Andere Browser können den Rahmen enger beschränken.
+function kapitelrahmen() {
+  const renderer = /\/foliate-js\/(?:paginator|fixed-layout)\.js$/;
+  const rechte = "'allow-same-origin allow-scripts'";
+  return {
+    name: "kapitelrahmen",
+    enforce: "pre",
+    transform(code, id) {
+      if (!renderer.test(id.split("?")[0])) return;
+      if (!code.includes(rechte)) this.error("Die Rahmenrechte des EPUB-Lesers müssen nach dem Paketwechsel geprüft werden.");
+      return code.replace(rechte, `(/AppleWebKit/.test(navigator.userAgent) && !/Chrom(?:e|ium)\\//.test(navigator.userAgent) ? ${rechte} : 'allow-same-origin')`);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte(), symbolEinbetten(), dienstFassung(), drittanbieterListe()],
+  plugins: [kapitelrahmen(), svelte(), symbolEinbetten(), dienstFassung(), drittanbieterListe()],
   define: { __FASSUNG__: JSON.stringify(FASSUNG), __LIZENZLISTE__: JSON.stringify(`/${LIZENZLISTE}`) },
   preview: { headers: SICHERHEIT },
   server: {
@@ -220,7 +236,7 @@ export default defineConfig({
   // Der Editor des Appkerns (appkern-oberflaeche/code, BF-29) kommt als Svelte-Quelltext und wird wie eigener Code
   // übersetzt; CodeMirror nur einmal vorgebündelt, sonst greifen Erweiterungen und Farben nicht (zwei Fassungen von state)
   optimizeDeps: {
-    exclude: ["appkern-oberflaeche"],
+    exclude: ["appkern-oberflaeche", "foliate-js"],
     include: [
       "@codemirror/autocomplete", "@codemirror/commands", "@codemirror/lang-css", "@codemirror/lang-html",
       "@codemirror/lang-javascript", "@codemirror/lang-markdown", "@codemirror/lang-php", "@codemirror/lang-python",

@@ -15,10 +15,11 @@ describe("Content-Security-Policy", () => {
     expect(richtlinie).not.toMatch(/'unsafe-eval'|script-src[^;]*'unsafe-inline'|script-src[^;]*blob:/);
   });
 
-  it("Kapitel nur als blob:-Rahmen, keine Einbettungen, nichts von fremden Adressen", () => {
+  it("erlaubt Kapitel als blob:-Rahmen und nur Elternseiten vom eigenen Ursprung", () => {
     expect(direktiven.get("frame-src")).toEqual(["blob:"]);
     expect(direktiven.get("object-src")).toEqual(["'none'"]);
-    expect(direktiven.get("frame-ancestors")).toEqual(["'none'"]);
+    expect(direktiven.get("frame-ancestors")).toEqual(["'self'"]);
+    expect(datei("sicherheit.conf")).toContain('add_header X-Frame-Options "SAMEORIGIN" always;');
     for (const [name, werte] of direktiven) for (const w of werte) expect(`${name} ${w}`).toMatch(/'[a-z-]+'|blob:$|data:$/);
   });
 
