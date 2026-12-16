@@ -9,13 +9,15 @@ der Stand in `reihe_wiki_band`. Den Abstand zwischen zwei Seiten hält der gemei
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
 
 from backend.app.core.database import db
-from backend.app.einrichtung.auftrag import Auftrag, Ruhen
+from backend.app.einrichtung.auftrag import Auftrag
 from backend.app.einrichtung.modelle import Teil
 from backend.app.luecken.speicher import WIKI
 from backend.app.luecken.sprachen import hauptsprache
@@ -24,6 +26,7 @@ from backend.app.quellen.fehler import QuelleFehler, ruhig
 
 logger = logging.getLogger("buecherfreunde.sammlungspflege")
 TEILE = (("fertig", "Gelesen"), ("fehlt", "Keine Seite"), ("fehler", "Nicht gelesen"))
+PAUSE_OHNE_ANGABE_S = 900                                  # so lange Ruhe, wenn das Wiki keine Frist nennt
 BAENDE_HOECHSTENS = 20000                                  # so weit spannt sich keine Reihe; schützt vor einem verlesenen Band
 
 
@@ -147,7 +150,8 @@ class Wikiabgleich(Auftrag):
             funde = await reihenwiki.band(e.adresse, e.seite, nummer, e.titel_feld, e.autor_feld, self._abstaende[e.adresse])
         except QuelleFehler as f:
             if ruhig(f):
-                raise Ruhen(f"Das Wiki: {f.grund}") from f
+                await self._abwarten(f)
+                return True
             await self._band(sammlung_id, nummer, "fehler", f.grund)
             return True
         if funde is None:
@@ -160,6 +164,13 @@ class Wikiabgleich(Auftrag):
                              (sammlung_id, await _sprache(sammlung_id), nummer, funde.titel, "; ".join(funde.autoren), WIKI))
             await db.execute("UPDATE reihe_wiki_band SET stand = 'fertig', grund = '' WHERE sammlung_id = ? AND nummer = ?", (sammlung_id, nummer))
         return True
+
+    async def _abwarten(self, f: QuelleFehler) -> None:
+        """Bittet das Wiki um Ruhe, wartet der Auftrag sichtbar und macht danach von selbst weiter (BF-129: es wies nach 74 Seiten ab)."""
+        bis = f.bis or time.time() + PAUSE_OHNE_ANGABE_S
+        await self._setzen("laeuft", f"Das Wiki: {f.grund}, geht danach von selbst weiter")
+        await asyncio.sleep(max(1.0, bis - time.time()))
+        await self._setzen("laeuft")
 
     @staticmethod
     async def _band(sammlung_id: int, nummer: int, stand_: str, grund: str) -> None:

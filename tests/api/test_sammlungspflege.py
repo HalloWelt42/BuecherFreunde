@@ -54,7 +54,7 @@ async def test_wiki_der_reihe(client, auth_headers, test_db, netz):
 
     def wiki(an):
         if an.adresse.endswith("/robots.txt"):
-            return antwort("User-agent: *\nCrawl-delay: 7\n")
+            return antwort("User-agent: *\nCrawl-delay: 20\n")
         seite = an.adresse.rsplit("/", 1)[1]
         return antwort(seiten[seite]) if seite in seiten else antwort(status=404)
 
@@ -64,7 +64,7 @@ async def test_wiki_der_reihe(client, auth_headers, test_db, netz):
     await wikiabgleich.warten()
     stand = (await client.get(f"/api/collections/{s}/pflege/wiki", headers=auth_headers)).json()
     assert (stand["gesamt"], stand["fertig"], stand["fehlt"]) == (3, 2, 1)                 # 12 bis 14, die 13 hat keine Seite
-    assert wikiabgleich._abstaende["https://wiki.example/wiki/"] == 7                       # die robots.txt verlangt mehr als eingestellt
+    assert wikiabgleich._abstaende["https://wiki.example/wiki/"] == 20                      # die robots.txt verlangt mehr als eingestellt
 
     v = {x["buch_id"]: x for x in (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]}
     neu_a = {x["feld"]: (x["neu"], x["herkunft"]) for x in v[a]["aenderungen"]}
