@@ -3,13 +3,15 @@ Kellerwolke, Originale kopieren. Jeder Auftrag arbeitet ein Stück nach dem ande
 anhalten und fortsetzen und geht nach einem Neustart am nächsten offenen Stück weiter. Wie weit er ist, zählt er aus seiner
 eigenen Tabelle (eine Wahrheit); die Zeile in `einrichtung_auftrag` hält nur Stand, Grund, Zeiten und die Wahl beim Start.
 
-Antwortet die Kellerwolke nicht, ruht der Auftrag mit Grund (`pause`) und setzt beim Fortsetzen an derselben Stelle fort."""
+Antwortet die Kellerwolke nicht, ruht der Auftrag mit Grund (`pause`) und setzt beim Fortsetzen an derselben Stelle fort. Ist die
+Datenbank gerade von einem anderen Schreiber belegt, wartet er kurz und versucht dasselbe Stück noch einmal."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import sqlite3
 from abc import ABC, abstractmethod
 
 from backend.app.ablage.wolke import WolkeFehler
@@ -121,6 +123,18 @@ class Auftrag(ABC):
             await asyncio.gather(self._aufgabe, return_exceptions=True)
             self._aufgabe = None
 
+    async def _mit_geduld(self) -> bool:
+        """Ein Stück; ist die Datenbank belegt, nach einer Pause dasselbe Stück noch einmal (die Stücke sind wiederholbar)."""
+        for versuch in range(1, settings.auftrag_sperre_versuche + 1):
+            try:
+                return await self.naechstes()
+            except sqlite3.OperationalError as f:
+                if "locked" not in str(f) or versuch == settings.auftrag_sperre_versuche:
+                    raise
+                logger.warning("Auftrag %s: Datenbank belegt, Versuch %d", self.was, versuch)
+                await asyncio.sleep(settings.auftrag_sperre_warten_s)
+        return False
+
     async def _laufen(self) -> None:
         try:
             await self._setzen("laeuft")
@@ -128,7 +142,7 @@ class Auftrag(ABC):
                 z = await self.zeile()
                 if z is None or z["stand"] == "pause":
                     return
-                if not await self.naechstes():
+                if not await self._mit_geduld():
                     break
                 await asyncio.sleep(self.abstand_s())
             await self.danach()
