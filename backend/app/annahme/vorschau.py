@@ -213,10 +213,19 @@ def _ist_zip(z: dict) -> bool:
     return z["name"].lower().endswith(".zip") and z["teil_von"] is None and z["material_fuer"] is None
 
 
+async def _bestaetigt(nr: str) -> bool:
+    """Ist schon etwas daraus übernommen? Erst dann darf sie sich von selbst schließen, nicht während sie noch liest."""
+    return bool(await db.fetch_one("SELECT 1 FROM aufnahme WHERE vorschau = ? AND buch_id IS NOT NULL LIMIT 1", (nr,)))
+
+
 async def uebersicht(sicht: Sicht | None = None) -> list[Vorschaukurz]:
     """Die offenen Vorschauen ("Zum Bestätigen"), die neueste zuerst."""
+    from backend.app.annahme.uebernehmen import schliessen_wenn_fertig     # spät: uebernehmen baut auf dieser Datei auf
     aus = []
     for v in await db.fetch_all("SELECT * FROM vorschau WHERE stand = 'offen' ORDER BY angelegt_am DESC, id"):
+        if await _bestaetigt(v["id"]) and await schliessen_wenn_fertig(v["id"], dict(v)):
+            await db.commit()
+            continue
         zeilen = await _zeilen_der(v["id"], sicht)
         if zeilen:
             aus.append(_kurz(v, zeilen))

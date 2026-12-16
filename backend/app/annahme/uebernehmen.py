@@ -58,6 +58,20 @@ async def _abhaengig_pruefen(zeilen: list[dict], gewaehlt: set[int]) -> None:
             raise Unvollstaendig(f"{z['name']} gehört zu {zo.ziel.titel or 'einer anderen Datei'}: bitte beide übernehmen")
 
 
+async def schliessen_wenn_fertig(nr: str, v: dict) -> bool:
+    """Wartet keine Aufnahme mehr und liest keine mehr, ist die Vorschau übernommen, mit dem Hinweis, was liegen blieb. Auch
+    nachträglich: was beim Übernehmen noch las, wird erst später fertig (BF-130)."""
+    offen = await db.fetch_one(f"SELECT COUNT(*) AS n FROM aufnahme WHERE vorschau = ? AND stand IN ('{WARTET}', {', '.join(repr(s) for s in IN_ARBEIT)})",
+                               (nr,))
+    if offen["n"]:
+        return False
+    liegen = [z for z in await db.fetch_all("SELECT * FROM aufnahme WHERE vorschau = ? ORDER BY id", (nr,))
+              if z["stand"] in ("da", "format", "entpackt") and datei_da(z)]
+    await db.execute("UPDATE vorschau SET stand = 'uebernommen', hinweis = ? WHERE id = ?",
+                     (_hinweis(len(liegen), v["quelle"] in BEHALTEN), nr))
+    return True
+
+
 async def bestaetigen(nr: str, ids: list[int] | None, profil_id: str) -> int:
     """Übernimmt die gewählten Aufnahmen (ohne Wahl alle wartenden); liefert, wie viele weitergehen. Ist danach nichts mehr
     offen, ist die Vorschau übernommen, mit dem Hinweis, was liegen blieb."""
@@ -75,13 +89,7 @@ async def bestaetigen(nr: str, ids: list[int] | None, profil_id: str) -> int:
         for z in zeilen:
             if z["id"] in gewaehlt:
                 weiter += await _eine(z, profil_id)
-        offen = await db.fetch_one(f"SELECT COUNT(*) AS n FROM aufnahme WHERE vorschau = ? AND stand IN ('{WARTET}', {', '.join(repr(s) for s in IN_ARBEIT)})",
-                                   (nr,))
-        if not offen["n"]:
-            liegen = [z for z in await db.fetch_all("SELECT * FROM aufnahme WHERE vorschau = ? ORDER BY id", (nr,))
-                      if z["stand"] in ("da", "format", "entpackt") and datei_da(z)]
-            await db.execute("UPDATE vorschau SET stand = 'uebernommen', hinweis = ? WHERE id = ?",
-                             (_hinweis(len(liegen), v["quelle"] in BEHALTEN), nr))
+        await schliessen_wenn_fertig(nr, v)
         await beruehrt(nr)
         await db.commit()                            # die Annahme liest über die gemeinsame Verbindung weiter
     return weiter
