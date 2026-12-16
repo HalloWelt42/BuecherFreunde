@@ -5,8 +5,9 @@
   bleibt es, denn "Michael", "Israel" oder "Feuer" sind richtig.
 - Platzhalter statt Autor ("authors_sort", "Unbekannt") fallen weg; "Beispiel, Nina" wird "Nina Beispiel".
 - Titel und Autor vertauscht ("Probe Paul" als Titel): der Titel ist ein bekannter Autor, der Autor nicht.
-- Auszüge aus einem Wiki (BF-133) erkennt `wikiauszug` am Text: Quellen- und Bearbeiterliste mit freier Lizenz am Ende, oder
-  Wikibooks und Wikipedia genannt; ihr Titel ist die erste Zeile, wenn das Buch keinen hat."""
+- Auszüge aus einem Wiki (BF-133) erkennt `wikiauszug` am Text: freie Lizenz am Ende und dazu die Quellen- und
+  Bearbeiterliste, der Seitenkopf der Buchfunktion (Titel, Seite 1, Titel) oder Wikibooks am Ende; ein Buch, das Wikibooks
+  nur als Quelle nennt, trägt keine freie Lizenz. Ihr Titel ist die erste Zeile, wenn das Buch keinen hat."""
 
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 3                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 4                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -33,14 +34,17 @@ WIKI_ENDE = 30000                           # so viele Zeichen am Ende des Texts
 TITEL_PLATZHALTER = frozenset({"anonymous", "unbekannt", "unknown", "untitled", "ohne titel"})
 
 
-def wikiauszug(volltext: str, verlag: str = "") -> bool:
+def _seitenkopf(volltext: str) -> bool:
+    """Die Buchfunktion des Wikis beginnt mit Artikelname, Seitenzahl 1 und wieder dem Artikelnamen."""
+    z = [s.strip() for s in volltext[:2000].splitlines() if s.strip()][:3]
+    return len(z) == 3 and z[1] == "1" and z[0] == z[2]
+
+
+def wikiauszug(volltext: str) -> bool:
     ende = volltext[-WIKI_ENDE:]
-    frei = "GNU Free Documentation License" in ende or "Creative Commons" in ende
-    if any(q in ende for q in _WIKI_QUELLEN) and frei:
-        return True
-    if "reportlab" in (verlag or "").lower() and frei and "wikipedia" in ende.lower():
-        return True                          # die Buchfunktion des Wikis setzt ReportLab als Erzeuger
-    return "wikibooks" in (volltext[:WIKI_ENDE] + ende).lower() and "wikipedia" in ende.lower()
+    if not ("GNU Free Documentation License" in ende or "Creative Commons" in ende):
+        return False
+    return any(q in ende for q in _WIKI_QUELLEN) or _seitenkopf(volltext) or "wikibooks" in ende.lower()
 
 
 def wikititel(titel: str, volltext: str) -> str:
@@ -111,6 +115,14 @@ def autor_glatt(autor: str) -> str:
     return a
 
 
+def namensfolge(name: str, bekannte: set[str]) -> str:
+    """Ein Name in der Folge, in der ihn die Bibliothek kennt: "Muster Erika" wird "Erika Muster", wenn nur das bekannt ist."""
+    w = name.split()
+    if "," not in name and normiert(name) not in bekannte and normiert(" ".join(reversed(w))) in bekannte:
+        return " ".join(reversed(w))
+    return name
+
+
 def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
     """Steht ein bekannter Autor als Titel und der Autor ist keiner: Titel und Autor sind vertauscht."""
     def bekannt(name: str) -> bool:
@@ -119,17 +131,17 @@ def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
     return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
 
 
-def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | None = None, verlag: str = "") -> Geglaettet:
+def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | None = None) -> Geglaettet:
     gruende = []
     t, a = titel or "", autor or ""
     if bekannte is not None and vertauscht(t, a, bekannte):
-        t, a = a, t
+        t, a = a, namensfolge(t, bekannte)
         gruende.append("Titel und Autor getauscht")
     neu = titel_ohne_zusatz(t)
     if neu != t:
         gruende.append("Zusatz entfernt")
         t = neu
-    wiki = bool(volltext) and wikiauszug(volltext, verlag)
+    wiki = bool(volltext) and wikiauszug(volltext)
     if wiki and (neu := wikititel(t, volltext)) != t:
         t = neu
         gruende.append("Titel aus dem Wiki")

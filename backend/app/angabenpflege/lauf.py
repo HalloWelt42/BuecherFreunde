@@ -68,7 +68,7 @@ class Glaetten(Auftrag):
                 await self.beginnen()
 
     async def naechstes(self) -> bool:
-        zeilen = await db.fetch_all("""SELECT id, hash, title, author, publisher, sammlung_id, manuell_bearbeitet FROM books b
+        zeilen = await db.fetch_all("""SELECT id, hash, title, author, sammlung_id, manuell_bearbeitet FROM books b
                                        WHERE {UNGESEHEN} ORDER BY id LIMIT ?""".format(UNGESEHEN=UNGESEHEN), (REGELSTAND, JE_STUECK))
         if not zeilen:
             return False
@@ -77,7 +77,7 @@ class Glaetten(Auftrag):
         for z in zeilen:
             gruende = ""
             text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
-            g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte, z["publisher"] or "")
+            g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte)
             if g.wiki and z["sammlung_id"] is None and (sammlung := await self._wikisammlung()):
                 await db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (sammlung, z["id"]))
             if not z["manuell_bearbeitet"]:

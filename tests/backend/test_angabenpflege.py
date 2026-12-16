@@ -25,8 +25,6 @@ def test_autor():
 
 
 def test_vertauscht():
-    g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster"})
-    assert (g.titel, g.autor) == ("Goldgrube", "Muster Erika")
     g = glaetten("Probe, Hans de", "Silberfund", bekannte={"hans de probe"})
     assert (g.titel, g.autor) == ("Silberfund", "Hans de Probe")
     g = glaetten("Goldgrube", "Erika Muster", bekannte={"erika muster"})
@@ -46,3 +44,12 @@ def test_wikiauszug():
     assert g.wiki and g.titel == "Erfundener Artikel" and g.autor == ""
     assert glaetten("Eigener Titel", "", WIKI).titel == "Eigener Titel"
     assert not glaetten("Fachbuch", "Erika Muster", "Wie die Wikipedia schreibt, ...").wiki
+    kopf = "Erfundene Person\n1\nErfundene Person\nText.\n" + "x " * 50 + "\nGNU Free Documentation License\n"
+    assert glaetten("(anonymous)", "", kopf).titel == "Erfundene Person"
+    quelle = "Kurs\nvon Erika Muster\n" + "x " * 50 + "\nSiehe de.wikibooks.org und die Wikipedia.\n"
+    assert not glaetten("Kurs", "Erika Muster", quelle).wiki
+
+
+def test_getauschter_autor_in_bekannter_folge():
+    g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster"})
+    assert (g.titel, g.autor) == ("Goldgrube", "Erika Muster")
