@@ -3,7 +3,8 @@
   // Der Schnellfilter steht als q in der Adresse. Mit der Fähigkeit "luecken" (BF-75) stehen die Bände je Sprache in eigenen
   // Reihen, fehlende als Platzhalter; Dateien kommen über die Vorschau in eine Lücke oder als Stapel in die Sammlung.
   import { listeBooks } from "../../lib/api/books";
-  import { holeSammlung } from "../../lib/api/collections";
+  import { holeSammlung, ladeJahrgaenge } from "../../lib/api/collections";
+  import { liesJson, merkeJson } from "../../lib/speicher";
   import { vonGesamt } from "../../lib/format";
   import { navigate, route } from "../../lib/router.svelte";
   import { rollstand } from "../../lib/rollstand";
@@ -18,7 +19,8 @@
   import Knopf from "../../lib/teile/Knopf.svelte";
   import Segment from "../../lib/teile/Segment.svelte";
   import Zustand from "../../lib/teile/Zustand.svelte";
-  import type { Buch, Sammlung } from "../../lib/typen";
+  import type { Buch, Jahrgaenge, Sammlung } from "../../lib/typen";
+  import Jahrgangsregal from "./Jahrgangsregal.svelte";
   import { regalansicht, regalarten } from "../bibliothek/ansicht.svelte";
   import Detailliste from "../bibliothek/Detailliste.svelte";
   import Liste from "../bibliothek/Liste.svelte";
@@ -46,6 +48,15 @@
   let geladen = $state(false);
   let bearbeiten = $state(false);
   let pflegen = $state(false);
+  // Zeitschrift (BF-131): die Hefte nach Jahrgängen; fehlende Ausgaben lassen sich ausblenden, gemerkt für alle Zeitschriften
+  const LUECKEN_SCHLUESSEL = "zeitschrift_luecken";
+  let jahrgaenge = $state<Jahrgaenge | null>(null);
+  let mitLuecken = $state(liesJson<boolean>(LUECKEN_SCHLUESSEL, true));
+  let zeitschrift = $derived(sammlung?.art === "zeitschrift");
+  function lueckenUmschalten() {
+    mitLuecken = !mitLuecken;
+    merkeJson(LUECKEN_SCHLUESSEL, mitLuecken);
+  }
   let art = $derived(regalansicht.art);
   let wort = $derived((route.params as Record<string, string>).q ?? "");
   let eintraege = $derived(liste.map(alsEintrag));
@@ -107,8 +118,10 @@
     fehler = "";
     try {
       const [s, buecher] = await Promise.all([holeSammlung(nummer), alleBuecher(nummer, such)]);
+      const j = s.art === "zeitschrift" ? await ladeJahrgaenge(nummer) : null;
       if (nummer !== id || such !== wort) return;
       sammlung = s;
+      jahrgaenge = j;
       liste = buecher.liste;
       ohneSuche = buecher.ohneSuche;
     } catch (e) {
@@ -134,6 +147,7 @@
   {#if geladen && sammlung}<span class="leise zahl">{zahlen}</span>{/if}
   <Schnellfilterchip ziel={sammlungsfilter} />
   <span class="reihe schiebt">
+    {#if zeitschrift && jahrgaenge?.fehlend}<Knopf text={mitLuecken ? "Lücken ausblenden" : "Lücken zeigen"} kurz="Lücken" symbol="puzzle-piece" klein gedrueckt={!mitLuecken} titel="{jahrgaenge.fehlend} fehlende Ausgaben {mitLuecken ? 'ausblenden' : 'zeigen'}" onclick={lueckenUmschalten} />{/if}
     <Segment name="Ansicht" nurSymbole werte={regalarten} wert={art} onwahl={(w) => (regalansicht.art = w)} />
     {#if mitHochladen}<Knopf text="Hochladen" symbol="cloud-arrow-up" klein gesperrt={!sammlung} titel="Dateien oder eine ZIP in diese Sammlung, über die Vorschau" onclick={() => feld?.click()} />{/if}
     <Knopf text="Zuordnen" symbol="right-left" klein href="/zuordnen/sammlung/{id}" />
@@ -158,6 +172,7 @@
     <Zustand text="In dieser Sammlung steht noch kein Buch."><Knopf text="Zuordnen" symbol="right-left" klein href="/zuordnen/sammlung/{id}" /></Zustand>
   {:else if art === "list"}<Liste {eintraege} sortierbar={false} />
   {:else if art === "detail-list"}<Detailliste {eintraege} />
+  {:else if zeitschrift && jahrgaenge && !wort}<Jahrgangsregal {jahrgaenge} buecher={liste} {art} name={sammlung?.name ?? ""} {mitLuecken} />
   {:else if mitReihen}<Lueckenregal stand={lueckenstand} {art} {reihe} mitAblegen={mitHochladen} />
   {:else}<Regal {eintraege} {art} {reihe} />{/if}
 </div>

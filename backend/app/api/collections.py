@@ -20,6 +20,7 @@ from backend.app.models.grenzen import AUSWAHL_HOECHSTENS, AlsEintragAb, Band, F
 from backend.app.services import sammlungen, vorschlaege
 from backend.app.services.buchliste import BANDORDNUNG
 from backend.app.services.sammlungsfinder import SuchStand, sammlungsfinder
+from backend.app.zeitschrift.jahrgaenge import Jahrgaenge, ordnen
 from backend.app.zeitschrift.modelle import ART_VORGABE, Erscheinungsfolge, Sammlungsart
 
 router = APIRouter(prefix="/api/collections", tags=["Sammlungen"])
@@ -224,6 +225,17 @@ async def hole_sammlung(
     result = dict(sammlung)
     result["books"] = [dict(b) for b in buecher]
     return result
+
+
+@router.get("/{collection_id}/jahrgaenge", response_model=Jahrgaenge)
+async def jahrgaenge(collection_id: Nr, p: Profil = Depends(profil)) -> Jahrgaenge:
+    """Die Hefte einer Zeitschrift nach Jahrgängen mit den fehlenden Ausgaben ihrer Folge (BF-131), wie das Profil sie sieht."""
+    s = await vorhanden.eintrag("collections", collection_id, FEHLT)
+    bedingung, werte = Sicht.von(p).bedingung("b.id")
+    hefte = await db.fetch_all(f"SELECT b.id, b.ausgabe_jahr, b.ausgabe_nr, b.sonderheft FROM books b WHERE b.sammlung_id = ? AND {bedingung}",
+                               (collection_id, *werte))
+    folge = Erscheinungsfolge(hefte_je_jahr=s["hefte_je_jahr"], ab_jahr=s["ab_jahr"], bis_jahr=s["bis_jahr"]) if s["hefte_je_jahr"] and s["ab_jahr"] else None
+    return ordnen([dict(h) for h in hefte], folge)
 
 
 @router.patch("/{collection_id}")

@@ -627,3 +627,28 @@ export interface Kistand {
   fehler: number;
   laeuft: boolean;
 }
+
+/** Hefte einer Zeitschrift nach Jahrgängen (BF-131, GET /api/collections/{id}/jahrgaenge) */
+export interface Erscheinungsfolge {
+  hefte_je_jahr: number;
+  ab_jahr: number;
+  bis_jahr: number | null;
+}
+export interface Heftplatz {
+  nr: number;
+  /** Leer: die Ausgabe fehlt */
+  buch_ids: number[];
+}
+export interface Jahrgang {
+  jahr: number;
+  ausgaben: Heftplatz[];
+  sonderhefte: number[];
+  fehlend: number;
+}
+export interface Jahrgaenge {
+  folge: Erscheinungsfolge | null;
+  /** Das neueste Jahr zuerst */
+  jahrgaenge: Jahrgang[];
+  ohne_jahr: number[];
+  fehlend: number;
+}

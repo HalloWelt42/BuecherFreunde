@@ -1,6 +1,6 @@
 // Sammlungen, dazu die festen Listen der Arten und Gattungen
 import { del, get, patch, post, put } from "./client";
-import type { Art, Buch, Gattung, Kistand, Pflegeansicht, Wikieinstellung, Wikistand, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
+import type { Art, Buch, Jahrgaenge, Gattung, Kistand, Pflegeansicht, Wikieinstellung, Wikistand, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
 
 export const ladeTypen = (): Promise<Art[]> => get("/api/collections/typen");
 export const ladeGattungen = (): Promise<Gattung[]> => get("/api/collections/gattungen");
@@ -9,6 +9,8 @@ export const ladeSammlungen = (): Promise<Sammlung[]> => get("/api/collections")
 export const holeSammlung = (id: number): Promise<Sammlung & { buecher?: Buch[] }> => get(`/api/collections/${id}`);
 export const erstelleSammlung = (daten: Record<string, unknown>): Promise<Sammlung> => post("/api/collections", daten);
 export const aktualisiereSammlung = (id: number, daten: Record<string, unknown>): Promise<Sammlung> => patch(`/api/collections/${id}`, daten);
+/** Die Hefte einer Zeitschrift nach Jahrgängen mit den fehlenden Ausgaben (BF-131) */
+export const ladeJahrgaenge = (id: number): Promise<Jahrgaenge> => get(`/api/collections/${id}/jahrgaenge`);
 export const loescheSammlung = (id: number): Promise<unknown> => del(`/api/collections/${id}`);
 export const buchZuordnen = (sammlung: number, buch: number, band = ""): Promise<unknown> => post(`/api/collections/${sammlung}/buch/${buch}`, { band_nummer: band });
 export const buchAusSammlung = (sammlung: number, buch: number): Promise<unknown> => del(`/api/collections/${sammlung}/buch/${buch}`);

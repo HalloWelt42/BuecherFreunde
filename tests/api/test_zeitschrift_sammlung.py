@@ -47,3 +47,17 @@ async def test_hefte_einordnen(client, auth_headers, test_db):
     neu = await buch_erstellen(test_db, hash="e6", title="TESTHEFT (09/2017)")
     assert await einordnen() == 1
     assert (await test_db.fetch_one("SELECT sammlung_id FROM books WHERE id = ?", (neu,)))["sammlung_id"] == s
+
+
+async def test_jahrgaenge(client, auth_headers, test_db):
+    r = await client.post("/api/collections", headers=auth_headers,
+                          json={"name": "Jahrheft", "art": "zeitschrift", "folge": {"hefte_je_jahr": 4, "ab_jahr": 2020, "bis_jahr": 2021}})
+    s = r.json()["id"]
+    for n, (jahr, nr, sonder) in enumerate([(2020, 1, False), (2020, 3, False), (2021, 2, True)]):
+        b = await buch_erstellen(test_db, hash=f"j{n}", title=f"J{n}")
+        await client.patch(f"/api/books/{b}", headers=auth_headers, json={"sammlung_id": s, "ausgabe_jahr": jahr, "ausgabe_nr": nr, "sonderheft": sonder})
+    j = (await client.get(f"/api/collections/{s}/jahrgaenge", headers=auth_headers)).json()
+    assert [g["jahr"] for g in j["jahrgaenge"]] == [2021, 2020]
+    assert j["fehlend"] == 2 + 4
+    assert len(j["jahrgaenge"][0]["sonderhefte"]) == 1
+    assert [bool(a["buch_ids"]) for a in j["jahrgaenge"][1]["ausgaben"]] == [True, False, True, False]
