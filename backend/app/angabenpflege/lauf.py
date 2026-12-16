@@ -1,0 +1,93 @@
+"""Der Auftrag "Titel und Autor glätten" (BF-130): jedes Buch, das die Regeln noch nicht gesehen haben, einmal durch
+`regeln.glaetten`, mit dem Text des Buchs als Beleg für Umlaute. Von Hand bearbeitete Bücher bleiben, wie sie sind. Was
+gesehen ist, steht in `angaben_geglaettet`; so geht der Lauf nach einem Neustart weiter, und ein neues Buch kommt beim
+nächsten Anstoß dran (nach dem Hinzufügen und beim Start). Danach ziehen die Dateinamen in der Kellerwolke nach."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from backend.app.ablage.umbenennen import umbenennen
+from backend.app.angabenpflege.regeln import glaetten
+from backend.app.annahme.eintragen import autoren_verknuepfen
+from backend.app.core.database import db
+from backend.app.einrichtung.auftrag import Auftrag
+from backend.app.einrichtung.modelle import Teil
+from backend.app.services.sammlungsfinder import normiert
+from backend.app.services.storage import load_fulltext
+
+logger = logging.getLogger("buecherfreunde.angabenpflege")
+JE_STUECK = 40                       # so viele Bücher je Schritt
+BEKANNT_AB = 2                       # ein Autorenname gilt als bekannt, wenn so viele Bücher ihn tragen
+
+
+async def bekannte_autoren() -> set[str]:
+    aus = {normiert(z["name"]) for z in await db.fetch_all("SELECT name FROM authors")}
+    zahl: dict[str, int] = {}
+    for z in await db.fetch_all("SELECT author FROM books WHERE author != ''"):
+        for name in z["author"].split(","):
+            n = normiert(name)
+            zahl[n] = zahl.get(n, 0) + 1
+    return aus | {n for n, k in zahl.items() if k >= BEKANNT_AB and n}
+
+
+class Glaetten(Auftrag):
+    art = "angabenglaetten"
+    was = "Titel und Autor glätten"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._anstoss = asyncio.Lock()
+        self._bekannte: set[str] | None = None
+
+    def abstand_s(self) -> float:
+        return 0
+
+    async def _offen(self) -> int:
+        return (await db.fetch_one("SELECT COUNT(*) AS n FROM books b WHERE NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id)"))["n"]
+
+    async def zaehlen(self) -> tuple[int, int, list[Teil]]:
+        gesamt = (await db.fetch_one("SELECT COUNT(*) AS n FROM books"))["n"]
+        geaendert = (await db.fetch_one("SELECT COUNT(*) AS n FROM angaben_geglaettet WHERE gruende != ''"))["n"]
+        fertig = gesamt - await self._offen()
+        return gesamt, fertig, [Teil(schluessel="fertig", name="Gesehen", gesamt=gesamt, fertig=fertig),
+                                Teil(schluessel="geaendert", name="Geglättet", gesamt=gesamt, fertig=geaendert)]
+
+    async def anstossen(self) -> None:
+        async with self._anstoss:
+            if self.laeuft:
+                return
+            z = await self.zeile()
+            if z is not None and z["stand"] == "pause" and z["grund"] == "Angehalten":
+                return
+            if await self._offen():
+                self._bekannte = None
+                await self.beginnen()
+
+    async def naechstes(self) -> bool:
+        zeilen = await db.fetch_all("""SELECT id, hash, title, author, manuell_bearbeitet FROM books b
+                                       WHERE NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id) ORDER BY id LIMIT ?""", (JE_STUECK,))
+        if not zeilen:
+            return False
+        if self._bekannte is None:
+            self._bekannte = await bekannte_autoren()
+        for z in zeilen:
+            gruende = ""
+            if not z["manuell_bearbeitet"]:
+                text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
+                g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte)
+                if (g.titel, g.autor) != (z["title"] or "", z["author"] or "") and g.titel.strip():
+                    await db.execute("UPDATE books SET title = ?, author = ?, updated_at = datetime('now') WHERE id = ?", (g.titel, g.autor, z["id"]))
+                    if g.autor != (z["author"] or ""):
+                        await autoren_verknuepfen(z["id"], g.autor)
+                    gruende = ", ".join(g.gruende)
+            await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende) VALUES (?, ?)", (z["id"], gruende))
+        await db.commit()
+        return True
+
+    async def danach(self) -> None:
+        await umbenennen.anstossen()
+
+
+glaetten_lauf = Glaetten()

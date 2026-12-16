@@ -1,0 +1,35 @@
+"""BF-130: Titel und Autor glätten, ohne Datenbank; nur erfundene Namen."""
+
+from backend.app.angabenpflege.regeln import autor_glatt, glaetten, titel_ohne_zusatz, umlaute, woerter
+
+
+def test_zusaetze_fallen_weg():
+    assert titel_ohne_zusatz("Der weite Wald: Roman (German Edition)") == "Der weite Wald"
+    assert titel_ohne_zusatz("Kalte Spur (Deutsche Ausgabe)") == "Kalte Spur"
+    assert titel_ohne_zusatz("Roman") == "Roman"
+
+
+def test_umlaute_nur_mit_beleg():
+    text = woerter("Eine gefährliche Reise. Gefährliche Wege führen nach Israel, sagte Michael am Feuer.")
+    assert umlaute("Gefaehrliche Wege", text) == "Gefährliche Wege"
+    assert umlaute("Michael am Feuer in Israel", text) == "Michael am Feuer in Israel"
+    assert umlaute("Gefaehrliche Wege", {}) == "Gefaehrliche Wege"
+
+
+def test_autor():
+    assert autor_glatt("Muster, Erika") == "Erika Muster"
+    assert autor_glatt("authors_sort") == ""
+    assert autor_glatt("Unbekannt") == ""
+    assert autor_glatt("Muster, Erika; Probe, Hans") == "Erika Muster, Hans Probe"
+    assert autor_glatt("Erika Muster, Hans Probe") == "Erika Muster, Hans Probe"
+
+
+def test_vertauscht():
+    g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster"})
+    assert (g.titel, g.autor) == ("Goldgrube", "Muster Erika")
+    g = glaetten("Goldgrube", "Erika Muster", bekannte={"erika muster"})
+    assert (g.titel, g.autor) == ("Goldgrube", "Erika Muster")
+
+
+def test_bindestrich_im_wort():
+    assert titel_ohne_zusatz("Funkenflug - Die Probe-Thriller") == "Funkenflug - Die Probe-Thriller"

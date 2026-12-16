@@ -115,7 +115,7 @@ export interface Auftragsteil {
   fertig: number;
 }
 
-export type Auftragsart = "einspielen" | "pruefung" | "neuaufbau" | "kopieren" | "ligaturen" | "stimmproben" | "texterkennung" | "nachbesserung" | "markierungslesen" | "reihenwiki" | "kititel" | "ablagenamen" | "nachfuehren";
+export type Auftragsart = "einspielen" | "pruefung" | "neuaufbau" | "kopieren" | "ligaturen" | "stimmproben" | "texterkennung" | "nachbesserung" | "markierungslesen" | "reihenwiki" | "kititel" | "ablagenamen" | "angabenglaetten" | "nachfuehren";
 
 export interface Auftragsstand {
   art: Auftragsart;

@@ -150,6 +150,7 @@ def auftraege() -> dict[str, Auftrag]:
     from backend.app.einrichtung.wiederherstellen import einspielen
     from backend.app.markierungen.lesen import markierungslesen
     from backend.app.ablage.umbenennen import umbenennen
+    from backend.app.angabenpflege.lauf import glaetten_lauf
     from backend.app.sammlungspflege.kititel import kititel
     from backend.app.sammlungspflege.wikiabgleich import wikiabgleich
     from backend.app.texterkennung.auftrag import texterkennung
@@ -157,7 +158,7 @@ def auftraege() -> dict[str, Auftrag]:
     from backend.app.vorlesen.proben import stimmproben
 
     return {a.art: a for a in (einspielen, pruefung, neuaufbau, kopieren, ligaturen, stimmproben, texterkennung, nachbesserung,
-                               markierungslesen, wikiabgleich, kititel, umbenennen)}
+                               markierungslesen, wikiabgleich, kititel, umbenennen, glaetten_lauf)}
 
 
 async def stand_von(art: str) -> Auftragsstand:

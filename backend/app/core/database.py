@@ -520,6 +520,10 @@ CREATE TABLE IF NOT EXISTS reihe_wiki (              -- Wiki einer Sammlung (BF-
     autor_feld TEXT NOT NULL DEFAULT 'Autor',
     geaendert_am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+CREATE TABLE IF NOT EXISTS angaben_geglaettet (     -- welche Bücher die Regeln zum Glätten schon gesehen haben (BF-130, angabenpflege/)
+    buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    gruende TEXT NOT NULL DEFAULT ''                 -- was sich geändert hat, leer: nichts
+);
 CREATE TABLE IF NOT EXISTS pflege_ki_titel (         -- Titel, wie die KI sie glätten würde (BF-129, sammlungspflege/kititel.py); ändert kein Buch
     buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     sammlung_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
