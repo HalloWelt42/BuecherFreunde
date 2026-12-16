@@ -38,6 +38,8 @@ SCHLICHT_SAETTIGUNG_UNTER = 0.08       # mittlere Sättigung (HSV, 0 bis 1), unt
 RAND_ECKEN_ABWEICHUNG = 24             # so weit (Summe der Farbkanäle) dürfen die vier Ecken voneinander abweichen
 RAND_SCHWELLE = 40                     # ab dieser Abweichung von der Randfarbe gehört ein Bildpunkt zum Bild
 RAND_REST_MINDESTENS = 0.45            # so viel der Fläche muss nach dem Zuschnitt bleiben, sonst ist es kein Rand
+RAND_REST_BUCHFORM = 0.08              # weniger darf bleiben, wenn der Rest selbst die Form eines Umschlags hat (BF-134)
+BUCHFORM = (1.2, 1.9)                  # Höhe durch Breite eines Umschlags
 
 
 def von_datei(datei: Path, format_: str = "") -> bytes | None:
@@ -80,7 +82,9 @@ def randlos(bild: Image.Image) -> Image.Image:
     if not kasten or kasten == (0, 0, b, h):
         return bild
     rest = (kasten[2] - kasten[0]) * (kasten[3] - kasten[1]) / (b * h)
-    return rgb.crop(kasten) if rest >= RAND_REST_MINDESTENS else bild
+    hoch = (kasten[3] - kasten[1]) / max(1, kasten[2] - kasten[0])
+    umschlag = rest >= RAND_REST_BUCHFORM and BUCHFORM[0] <= hoch <= BUCHFORM[1]     # ein kleiner Umschlag mitten auf der Fläche
+    return rgb.crop(kasten) if rest >= RAND_REST_MINDESTENS or umschlag else bild
 
 
 def _jpeg(bild: Image.Image) -> bytes:
