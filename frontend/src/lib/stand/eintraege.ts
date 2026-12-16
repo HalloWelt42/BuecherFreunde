@@ -1,15 +1,13 @@
 // Einträge der Bibliothek (BF-66): einzelne Bücher und große Sammlungen als ein Eintrag
 import type { Buch, BuchListe, Eintrag } from "../typen";
 
-/** Filter der Adresse, unter denen große Sammlungen als ein Eintrag stehen: die Ansichten Alle (kein Filter), Bücher und
- *  Besonderes (art, BF-77), mit oder ohne ISBN (hat_isbn), die Regale und Kategorien (category) und "Ohne Kategorie"
- *  (BF-69). Jeder andere Filter sucht einzelne Bücher (Schnellfilter, Weiterlesen, Favoriten, Lesesofa, Gelesen,
- *  Nicht fertig, Markiertes, Etiketten, Sammlung, Format, Bewertung): dort steht jedes Buch für sich. */
-const MIT_SAMMELEINTRAG = new Set(["art", "hat_isbn", "category", "ohne_kategorie"]);
+/** In der Bibliothek stehen große Sammlungen immer als ein Eintrag, unter jedem Filter (BF-130, Wunsch des Nutzers): ihre
+ *  Bücher einzeln zeigt allein die Seite der Sammlung. Der Filter "sammlung" ist diese Einzelansicht. */
+const EINZELN = new Set(["sammlung"]);
 
 /** Die eine Stelle, die entscheidet, ob die Liste große Sammlungen zusammenfasst */
 export function fasstZusammen(gesetzt: Iterable<string>): boolean {
-  for (const schluessel of gesetzt) if (!MIT_SAMMELEINTRAG.has(schluessel)) return false;
+  for (const schluessel of gesetzt) if (EINZELN.has(schluessel)) return false;
   return true;
 }
 

@@ -42,13 +42,13 @@ describe("Zusammenfassen: eine Stelle entscheidet", () => {
     expect(fasstZusammen(["category", "hat_isbn"])).toBe(true);
   });
 
-  it("zeigt bei Suche, Weiterlesen, Favoriten, Lesesofa, Gelesen, Ungelesen und Markiertem jedes Buch", () => {
-    for (const s of ["q", "weiterlesen", "is_favorite", "is_to_read", "gelesen", "hat_highlights"]) expect(fasstZusammen([s])).toBe(false);
-    expect(fasstZusammen(["category", "q"])).toBe(false);
+  it("fasst unter jedem Filter zusammen, nur die Sammlung selbst zeigt jedes Buch", () => {
+    for (const s of ["q", "weiterlesen", "is_favorite", "is_to_read", "gelesen", "hat_highlights", "file_format"]) expect(fasstZusammen([s])).toBe(true);
+    expect(fasstZusammen(["category", "q"])).toBe(true);
     expect(fasstZusammen(["sammlung"])).toBe(false);
   });
 
-  it("fragt die Liste mit zusammenfassen nur in diesen Ansichten an", async () => {
+  it("fragt die Liste unter jedem Filter mit zusammenfassen an, in der Sammlung ohne", async () => {
     const adressen: string[] = [];
     globalThis.fetch = vi.fn((weg: string) => {
       adressen.push(weg);
@@ -58,10 +58,10 @@ describe("Zusammenfassen: eine Stelle entscheidet", () => {
     await buecher.laden();
     navigate("/?is_favorite=true", true);
     await buecher.laden();
-    navigate("/?gelesen=false", true);
+    navigate("/?sammlung=2", true);
     await buecher.laden();
     expect(adressen[0]).toContain("zusammenfassen=true");
-    expect(adressen[1]).not.toContain("zusammenfassen");
+    expect(adressen[1]).toContain("zusammenfassen=true");
     expect(adressen[2]).not.toContain("zusammenfassen");
   });
 
