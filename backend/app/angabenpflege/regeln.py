@@ -4,7 +4,9 @@
 - Umlaute in Ersatzschreibung ("Gefaehrliche") werden echte, wenn der Text des Buchs das Wort so schreibt; ohne Beleg im Text
   bleibt es, denn "Michael", "Israel" oder "Feuer" sind richtig.
 - Platzhalter statt Autor ("authors_sort", "Unbekannt") fallen weg; "Beispiel, Nina" wird "Nina Beispiel".
-- Titel und Autor vertauscht ("Probe Paul" als Titel): der Titel ist ein bekannter Autor, der Autor nicht."""
+- Titel und Autor vertauscht ("Probe Paul" als Titel): der Titel ist ein bekannter Autor, der Autor nicht.
+- Auszüge aus einem Wiki (BF-133) erkennt `wikiauszug` am Text: Quellen- und Bearbeiterliste mit freier Lizenz am Ende, oder
+  Wikibooks und Wikipedia genannt; ihr Titel ist die erste Zeile, wenn das Buch keinen hat."""
 
 from __future__ import annotations
 
@@ -22,14 +24,38 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 2                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 3                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
+
+
+_WIKI_QUELLEN = ("Quelle(n) und Bearbeiter des/der Artikel", "Article Sources and Contributors")
+WIKI_ENDE = 30000                           # so viele Zeichen am Ende des Texts tragen Quellen und Lizenz
+TITEL_PLATZHALTER = frozenset({"anonymous", "unbekannt", "unknown", "untitled", "ohne titel"})
+
+
+def wikiauszug(volltext: str, verlag: str = "") -> bool:
+    ende = volltext[-WIKI_ENDE:]
+    frei = "GNU Free Documentation License" in ende or "Creative Commons" in ende
+    if any(q in ende for q in _WIKI_QUELLEN) and frei:
+        return True
+    if "reportlab" in (verlag or "").lower() and frei and "wikipedia" in ende.lower():
+        return True                          # die Buchfunktion des Wikis setzt ReportLab als Erzeuger
+    return "wikibooks" in (volltext[:WIKI_ENDE] + ende).lower() and "wikipedia" in ende.lower()
+
+
+def wikititel(titel: str, volltext: str) -> str:
+    """Der Titel; fehlt er oder ist ein Platzhalter, die erste Zeile des Texts (der Artikelname)."""
+    if titel.strip() and normiert(titel) not in {normiert(p) for p in TITEL_PLATZHALTER}:
+        return titel
+    erste = next((z.strip() for z in volltext.splitlines() if z.strip()), "")
+    return erste[:200] or titel
 
 
 class Geglaettet(BaseModel):
     titel: str
     autor: str
     gruende: list[str] = []
+    wiki: bool = False
 
 
 def titel_ohne_zusatz(titel: str) -> str:
@@ -93,7 +119,7 @@ def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
     return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
 
 
-def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | None = None) -> Geglaettet:
+def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | None = None, verlag: str = "") -> Geglaettet:
     gruende = []
     t, a = titel or "", autor or ""
     if bekannte is not None and vertauscht(t, a, bekannte):
@@ -103,6 +129,10 @@ def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | No
     if neu != t:
         gruende.append("Zusatz entfernt")
         t = neu
+    wiki = bool(volltext) and wikiauszug(volltext, verlag)
+    if wiki and (neu := wikititel(t, volltext)) != t:
+        t = neu
+        gruende.append("Titel aus dem Wiki")
     if volltext:
         im_text = woerter(volltext)
         for feld in ("t", "a"):
@@ -115,4 +145,4 @@ def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | No
     if neu != a:
         gruende.append("Autor vereinheitlicht" if neu else "Platzhalter als Autor entfernt")
         a = neu
-    return Geglaettet(titel=t, autor=a, gruende=list(dict.fromkeys(gruende)))
+    return Geglaettet(titel=t, autor=a, gruende=list(dict.fromkeys(gruende)), wiki=wiki)

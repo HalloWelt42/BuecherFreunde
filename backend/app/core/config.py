@@ -140,6 +140,7 @@ class Settings(BaseSettings):
     luecken_takt_s: float = Field(default=600, gt=0)             # so oft sieht das Nachschlagen nach, was noch nie gefragt wurde
     luecken_abstand_s: float = Field(default=10, ge=0)           # Pause zwischen zwei Abfragen (Sammlung und Sprache)
     ablage_umbenennen_abstand_s: float = Field(default=0.2, ge=0)   # Pause zwischen zwei Umbenennungen in der Kellerwolke (BF-129)
+    wiki_sammlung: str = "Wikibooks"                                   # Sammlung für Auszüge aus Wikis (BF-133), leer: keine
     ki_titel_je_anfrage: int = Field(default=30, ge=1, le=200)    # so viele Titel sieht die KI je Anfrage beim Glätten (BF-129)
     reihenwiki_enabled: bool = True                              # Wiki einer Reihe als Quelle der Pflege (BF-129, quellen/reihenwiki.py)
     reihenwiki_abstand_s: float = Field(default=12, ge=1)         # mindestens so viel Pause zwischen zwei Seiten (bei 5 s wies ein Wiki nach 74 ab); mehr, wenn die robots.txt es verlangt

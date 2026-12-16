@@ -19,3 +19,14 @@ async def test_lauf(test_db):
     gesamt, fertig, _ = await glaetten_lauf.zaehlen()
     assert gesamt == fertig
     await glaetten_lauf.stoppen()
+
+
+async def test_wiki_in_sammlung(test_db, monkeypatch):
+    from backend.app.angabenpflege import lauf
+    w = await buch_erstellen(test_db, hash="w1", title="(anonymous)", author="(anonymous)")
+    monkeypatch.setattr(lauf, "load_fulltext", lambda h: "Erfundenes\n" + "Quelle(n) und Bearbeiter des/der Artikel(s)\nGNU Free Documentation License" if h == "w1" else "")
+    await glaetten_lauf.anstossen()
+    await glaetten_lauf.warten()
+    z = await test_db.fetch_one("SELECT b.title, c.name FROM books b JOIN collections c ON c.id = b.sammlung_id WHERE b.id = ?", (w,))
+    assert (z["title"], z["name"]) == ("Erfundenes", "Wikibooks")
+    await glaetten_lauf.stoppen()

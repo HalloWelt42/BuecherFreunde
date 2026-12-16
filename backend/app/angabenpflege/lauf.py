@@ -1,4 +1,4 @@
-"""Der Auftrag "Titel und Autor glätten" (BF-130): jedes Buch, das die Regeln noch nicht gesehen haben, einmal durch
+"""Der Auftrag "Titel und Autor glätten" (BF-130, Wiki-Auszüge in ihre Sammlung: BF-133): jedes Buch, das die Regeln noch nicht gesehen haben, einmal durch
 `regeln.glaetten`, mit dem Text des Buchs als Beleg für Umlaute. Von Hand bearbeitete Bücher bleiben, wie sie sind. Was
 gesehen ist, steht in `angaben_geglaettet`; so geht der Lauf nach einem Neustart weiter, und ein neues Buch kommt beim
 nächsten Anstoß dran (nach dem Hinzufügen und beim Start). Danach ziehen die Dateinamen in der Kellerwolke nach."""
@@ -11,6 +11,7 @@ import logging
 from backend.app.ablage.umbenennen import umbenennen
 from backend.app.angabenpflege.regeln import REGELSTAND, glaetten
 from backend.app.annahme.eintragen import autoren_verknuepfen
+from backend.app.core.config import settings
 from backend.app.core.database import db
 from backend.app.einrichtung.auftrag import Auftrag
 from backend.app.einrichtung.modelle import Teil
@@ -67,7 +68,7 @@ class Glaetten(Auftrag):
                 await self.beginnen()
 
     async def naechstes(self) -> bool:
-        zeilen = await db.fetch_all("""SELECT id, hash, title, author, manuell_bearbeitet FROM books b
+        zeilen = await db.fetch_all("""SELECT id, hash, title, author, publisher, sammlung_id, manuell_bearbeitet FROM books b
                                        WHERE {UNGESEHEN} ORDER BY id LIMIT ?""".format(UNGESEHEN=UNGESEHEN), (REGELSTAND, JE_STUECK))
         if not zeilen:
             return False
@@ -75,9 +76,11 @@ class Glaetten(Auftrag):
             self._bekannte = await bekannte_autoren()
         for z in zeilen:
             gruende = ""
+            text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
+            g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte, z["publisher"] or "")
+            if g.wiki and z["sammlung_id"] is None and (sammlung := await self._wikisammlung()):
+                await db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (sammlung, z["id"]))
             if not z["manuell_bearbeitet"]:
-                text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
-                g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte)
                 if (g.titel, g.autor) != (z["title"] or "", z["author"] or "") and g.titel.strip():
                     await db.execute("UPDATE books SET title = ?, author = ?, updated_at = datetime('now') WHERE id = ?", (g.titel, g.autor, z["id"]))
                     if g.autor != (z["author"] or ""):
@@ -88,6 +91,18 @@ class Glaetten(Auftrag):
             await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende, regelstand) VALUES (?, ?, ?)", (z["id"], gruende, REGELSTAND))
         await db.commit()
         return True
+
+    async def _wikisammlung(self) -> int | None:
+        """Die Sammlung für Wiki-Auszüge (Einstellung wiki_sammlung), angelegt beim ersten Fund."""
+        name = settings.wiki_sammlung.strip()
+        if not name:
+            return None
+        z = await db.fetch_one("SELECT id FROM collections WHERE name = ?", (name,))
+        if z:
+            return z["id"]
+        c = await db.execute("INSERT INTO collections (name, description, color) VALUES (?, 'Auszüge aus Wikis', '#64748b')", (name,))
+        logger.info("Sammlung %s angelegt", name)
+        return c.lastrowid
 
     async def danach(self) -> None:
         await umbenennen.anstossen()

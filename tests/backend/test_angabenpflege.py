@@ -35,3 +35,14 @@ def test_vertauscht():
 
 def test_bindestrich_im_wort():
     assert titel_ohne_zusatz("Funkenflug - Die Probe-Thriller") == "Funkenflug - Die Probe-Thriller"
+
+
+WIKI = "Erfundener Artikel\n1\nErfundener Artikel\nText über etwas Erfundenes.\n" + "x " * 100 + \
+       "\nQuelle(n) und Bearbeiter des/der Artikel(s)\nLizenz\nGNU Free Documentation License\n"
+
+
+def test_wikiauszug():
+    g = glaetten("(anonymous)", "(anonymous)", WIKI)
+    assert g.wiki and g.titel == "Erfundener Artikel" and g.autor == ""
+    assert glaetten("Eigener Titel", "", WIKI).titel == "Eigener Titel"
+    assert not glaetten("Fachbuch", "Erika Muster", "Wie die Wikipedia schreibt, ...").wiki
