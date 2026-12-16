@@ -7,6 +7,9 @@ Datenbank selbst nach."""
 
 from __future__ import annotations
 
+import asyncio
+
+from backend.app.ablage.umbenennen import umbenennen
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.database import db
 from backend.app.sammlungspflege import kititel, regeln, wikiabgleich
@@ -58,4 +61,6 @@ async def uebernehmen(sammlung_id: int, ids: list[int]) -> Uebernommen:
                 if "author" in felder:
                     await autoren_verknuepfen(v.buch_id, felder["author"])
                 geaendert += 1
+    if geaendert:
+        asyncio.create_task(umbenennen.anstossen())    # Namen der Dateien in der Kellerwolke folgen Titel und Autor
     return Uebernommen(geaendert=geaendert, herausgenommen=heraus)

@@ -38,6 +38,7 @@ from backend.app.texterkennung import ablage as erkennungsablage
 from backend.app.texterkennung.auftrag import texterkennung
 from backend.app.texterkennung.nachbesserung import nachbesserung
 from backend.app.ablage import formate
+from backend.app.ablage.umbenennen import umbenennen
 from backend.app.ablage.antwort import FEHLT, original_antwort
 from backend.app.material import dienst as material_dienst
 from backend.app.annahme.eintragen import autoren_verknuepfen
@@ -563,6 +564,8 @@ async def update_book(
     await db.commit()                 # der Suchindex zieht Titel und Autor selbst nach (core/suchindex.py)
     if "title" in updates:
         ansagelauf.anstossen()        # der Titel als Ansage für die Kinder, die das Buch sehen (BF-78)
+    if updates.keys() & {"title", "author"}:
+        asyncio.create_task(umbenennen.anstossen())    # der Name der Datei in der Kellerwolke folgt (BF-129)
     return await get_book(book_id, p)
 
 
