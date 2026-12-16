@@ -17,7 +17,7 @@ from pathlib import Path
 from backend.app.ablage.namen import fach, sauber
 from backend.app.annahme.modelle import (
     BUCH, MATERIAL, NUTZER, Ablageziel, Aenderung, Doppel, Felder, Gelesen, Rolle, Vorgabe, Vorschauansicht, Vorschaukurz, Vorschauzaehler,
-    Zeile, Ziel, Zuordnung,
+    Wert, Zeile, Ziel, Zuordnung,
 )
 from backend.app.ablage.wolke import wolke
 from backend.app.core.config import settings
@@ -26,6 +26,7 @@ from backend.app.familie import sichtbar
 from backend.app.familie.sichtbar import Sicht
 from backend.app.material import ablage as materialablage
 from backend.app.models.book import BESONDERES
+from backend.app.services import reihenangaben
 from backend.app.services.storage import SUPPORTED_FORMATS, get_sidecar_path, get_storage_path
 
 IN_ARBEIT = ("wartet", "laedt", "angehalten", "liest", "angaben", "entpacken")
@@ -278,6 +279,19 @@ def _setzen(zo: Zuordnung, z: dict, felder: Felder, ziel: Ziel | None) -> None:
     _stimmig(zo)
 
 
+def _band_in_reihe(z: dict, reihe: str, bisher: Wert[str]) -> Wert[str]:
+    """Wer eine Sammlung setzt, bekommt den Band dazu, den Titel oder Dateiname nennen (BF-129); sonst hinge die Übernahme die
+    Dateien in der Reihenfolge des Hochladens an. Ein Band von Hand bleibt."""
+    if bisher.herkunft == NUTZER and bisher.wert:
+        return bisher
+    g = gelesen_aus(z)
+    e = reihenangaben.lesen(g.titel if g else "", g.autor if g else "", z["name"], reihe)
+    if not e.band:
+        return Wert[str](wert="")
+    wo = "Titel" if e.quelle == "titel" else "Dateinamen"
+    return Wert[str](wert=e.band, herkunft="regel" if e.quelle == "titel" else "datei", grund=f"Band {e.band} im {wo}")
+
+
 def _stimmig(zo: Zuordnung) -> None:
     """Was zusammen gelten muss; sonst Unpassend."""
     if zo.art.wert == MATERIAL and zo.ziel is None:
@@ -295,14 +309,19 @@ async def aendern(nr: str, a: Aenderung, sicht: Sicht) -> Vorschauansicht:
     if len(zeilen) != len(set(a.ids)):
         raise VorschauFehlt("Diese Aufnahme gehört nicht zu der Vorschau")
     await _pruefe_kategorien(a.felder.kategorien or [])
-    if a.felder.sammlung is not None and await db.fetch_one("SELECT 1 AS da FROM collections WHERE id = ?", (a.felder.sammlung,)) is None:
-        raise Unpassend("Sammlung: diese Sammlung gibt es nicht")
+    reihe = None
+    if a.felder.sammlung is not None:
+        if (s := await db.fetch_one("SELECT name FROM collections WHERE id = ?", (a.felder.sammlung,))) is None:
+            raise Unpassend("Sammlung: diese Sammlung gibt es nicht")
+        reihe = s["name"] if "band" not in a.felder.model_fields_set else None
     neu = []
     for z in zeilen:
         if z["stand"] not in (WARTET, *IN_ARBEIT) or (z["zuordnung"] and zuordnung_aus(z).bestaetigt):
             raise Vorbei(f"{z['name']} wartet nicht mehr auf die Bestätigung")
         zo = zuordnung_aus(z) or Zuordnung()
         _setzen(zo, z, a.felder, await _ziel(nr, z, a.felder, sicht))
+        if reihe is not None:
+            zo.band = _band_in_reihe(z, reihe, zo.band)
         neu.append((zo.model_dump_json(), z["id"]))
     async with db.einheit():
         await db.execute_many("UPDATE aufnahme SET zuordnung = ?, geaendert_am = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?", neu)

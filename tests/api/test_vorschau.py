@@ -122,6 +122,23 @@ async def test_herkunft_je_feld_und_aendern_fuer_mehrere(annahme_dienst, auth_he
     assert [k["id"] for k in buch["categories"] if k["art"] == "kategorie"] == [katalog["besonderes/belege"]]
 
 
+async def test_sammlung_von_hand_bringt_den_band(annahme_dienst, auth_headers, test_db):
+    """BF-129: Wer die Sammlung von Hand setzt, bekommt den Band aus dem Dateinamen; ohne ihn hinge die Übernahme die Dateien
+    in der Reihenfolge des Hochladens an. Ein Band von Hand bleibt."""
+    sammlung = await sammlung_erstellen(test_db, name="Sternenfahrer")
+    vid = (await annahme_dienst.post("/api/annahme/vorschau", headers=auth_headers, json={"name": "Hefte"})).json()["id"]
+    eins = await bis_bestaetigen(annahme_dienst, auth_headers, "2550 - Die Welt der tausend Monde.pdf", pdf("Monde", 20), vid)
+    zwei = await bis_bestaetigen(annahme_dienst, auth_headers, "Notizen ohne Nummer.pdf", pdf("Notiz"), vid)
+    r = await annahme_dienst.patch(f"/api/annahme/vorschau/{vid}", headers=auth_headers, json={"ids": [eins["id"], zwei["id"]], "felder": {"sammlung": sammlung}})
+    assert r.status_code == 200, r.text
+    a, b = zeile(r.json(), "2550 - Die Welt der tausend Monde.pdf")["felder"], zeile(r.json(), "Notizen ohne Nummer.pdf")["felder"]
+    assert (a["band"]["wert"], a["band"]["herkunft"], a["band"]["grund"]) == ("2550", "datei", "Band 2550 im Dateinamen")
+    assert b["band"]["wert"] == ""
+    await annahme_dienst.patch(f"/api/annahme/vorschau/{vid}", headers=auth_headers, json={"ids": [eins["id"]], "felder": {"band": "7"}})
+    r = await annahme_dienst.patch(f"/api/annahme/vorschau/{vid}", headers=auth_headers, json={"ids": [eins["id"]], "felder": {"sammlung": sammlung}})
+    assert zeile(r.json(), "2550 - Die Welt der tausend Monde.pdf")["felder"]["band"]["wert"] == "7"
+
+
 # -- KI im Hintergrund --------------------------------------------------------------------------------------------------------
 
 @pytest.fixture

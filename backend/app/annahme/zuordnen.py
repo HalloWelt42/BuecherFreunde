@@ -33,7 +33,7 @@ from backend.app.katalog.vorschlaege import teil_vor_ganzem, zusammenfuehren
 from backend.app.luecken.dienst import abweichungen, band_nach_titel
 from backend.app.material import zugehoerig
 from backend.app.quellen.sprache import kuerzel, name as sprachname
-from backend.app.services import artregeln
+from backend.app.services import artregeln, reihenangaben
 from backend.app.services.sammlungsfinder import autor_schluessel, erkennen, erster_autor, normiert, ohne_autor
 
 ISBN_ZEICHEN = re.compile(r"[^0-9X]")
@@ -153,7 +153,8 @@ async def _ordner_als(ordner: list[str], zip_name: str) -> tuple[list[int], int 
 
 
 async def _sammlung(lage: Lage, g: Gelesen, aus_ordner: int | None) -> tuple[Wert[int | None], Wert[str]]:
-    sammlungen = {normiert(z["name"]): z["id"] for z in await db.fetch_all("SELECT id, name FROM collections")}
+    alle = await db.fetch_all("SELECT id, name FROM collections")
+    sammlungen = {normiert(z["name"]): z["id"] for z in alle}
     funde = [("regel", erkennen(g.titel)), ("datei", erkennen(ohne_autor(lage.name, autor_schluessel(erster_autor(g.autor)))))]
     sammlung: Wert[int | None] = Wert[int | None](wert=None)
     if lage.vorgabe.sammlung_id:
@@ -171,6 +172,11 @@ async def _sammlung(lage: Lage, g: Gelesen, aus_ordner: int | None) -> tuple[Wer
     elif sammlung.wert is not None:
         band = next((Wert[str](wert=e.band, herkunft=h, grund=f"Band {e.band} im {'Titel' if h == 'regel' else 'Dateinamen'}")
                      for h, e in funde if e), band)
+    if not band.wert and sammlung.wert is not None:                # die Reihe steht fest: auch "2550 - Titel" (BF-129)
+        name = next((z["name"] for z in alle if z["id"] == sammlung.wert), "")
+        if (e := reihenangaben.lesen(g.titel, g.autor, lage.name, name)).band:
+            band = Wert[str](wert=e.band, herkunft="regel" if e.quelle == "titel" else "datei",
+                             grund=f"Band {e.band} im {'Titel' if e.quelle == 'titel' else 'Dateinamen'}")
     if not band.wert and lage.vorgabe.sammlung_id and (n := await band_nach_titel(lage.vorgabe.sammlung_id, g.sprache or lage.vorgabe.sprache, g.titel)):
         band = Wert[str](wert=str(n), herkunft="luecke", grund=f"Band {n} heißt in den Quellen so")      # ein Stapel in die Sammlung
     return sammlung, band
