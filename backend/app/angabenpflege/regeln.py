@@ -25,7 +25,7 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 4                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 5                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -115,15 +115,22 @@ def autor_glatt(autor: str) -> str:
     return a
 
 
-def namensfolge(name: str, bekannte: set[str]) -> str:
-    """Ein Name in der Folge, in der ihn die Bibliothek kennt: "Muster Erika" wird "Erika Muster", wenn nur das bekannt ist."""
+Bekannte = dict[str, int]                   # Autorennamen (normiert) und wie viele Bücher sie tragen
+
+
+def namensfolge(name: str, bekannte: Bekannte) -> str:
+    """Ein Name in der Folge, in der ihn die Bibliothek meist führt: "Muster Erika" wird "Erika Muster", wenn mehr Bücher
+    diese Form tragen. Mehrere Namen (durch Komma getrennt) je für sich."""
+    if "," in name:
+        return ", ".join(namensfolge(t.strip(), bekannte) for t in name.split(","))
     w = name.split()
-    if "," not in name and normiert(name) not in bekannte and normiert(" ".join(reversed(w))) in bekannte:
-        return " ".join(reversed(w))
+    umgekehrt = " ".join(reversed(w))
+    if len(w) in (2, 3) and bekannte.get(normiert(umgekehrt), 0) > bekannte.get(normiert(name), 0):
+        return umgekehrt
     return name
 
 
-def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
+def vertauscht(titel: str, autor: str, bekannte: Bekannte) -> bool:
     """Steht ein bekannter Autor als Titel und der Autor ist keiner: Titel und Autor sind vertauscht."""
     def bekannt(name: str) -> bool:
         w = normiert(name).split()
@@ -131,7 +138,7 @@ def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
     return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
 
 
-def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | None = None) -> Geglaettet:
+def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | None = None) -> Geglaettet:
     gruende = []
     t, a = titel or "", autor or ""
     if bekannte is not None and vertauscht(t, a, bekannte):
@@ -154,6 +161,8 @@ def glaetten(titel: str, autor: str, volltext: str = "", bekannte: set[str] | No
                 gruende.append("Umlaute")
                 t, a = (neu, a) if feld == "t" else (t, neu)
     neu = autor_glatt(a)
+    if bekannte and neu:
+        neu = namensfolge(neu, bekannte)
     if neu != a:
         gruende.append("Autor vereinheitlicht" if neu else "Platzhalter als Autor entfernt")
         a = neu

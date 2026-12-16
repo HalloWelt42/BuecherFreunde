@@ -25,9 +25,9 @@ def test_autor():
 
 
 def test_vertauscht():
-    g = glaetten("Probe, Hans de", "Silberfund", bekannte={"hans de probe"})
+    g = glaetten("Probe, Hans de", "Silberfund", bekannte={"hans de probe": 3})
     assert (g.titel, g.autor) == ("Silberfund", "Hans de Probe")
-    g = glaetten("Goldgrube", "Erika Muster", bekannte={"erika muster"})
+    g = glaetten("Goldgrube", "Erika Muster", bekannte={"erika muster": 3})
     assert (g.titel, g.autor) == ("Goldgrube", "Erika Muster")
 
 
@@ -51,5 +51,14 @@ def test_wikiauszug():
 
 
 def test_getauschter_autor_in_bekannter_folge():
-    g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster"})
+    g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster": 3})
     assert (g.titel, g.autor) == ("Goldgrube", "Erika Muster")
+
+
+def test_namensfolge_nach_mehrheit():
+    from backend.app.angabenpflege.regeln import namensfolge
+    bek = {"erika muster": 9, "muster erika": 4}
+    assert namensfolge("Muster Erika", bek) == "Erika Muster"
+    assert namensfolge("Erika Muster", bek) == "Erika Muster"
+    assert namensfolge("Muster Erika, Hans Probe", bek) == "Erika Muster, Hans Probe"
+    assert glaetten("Goldgrube", "Muster Erika", bekannte=bek).autor == "Erika Muster"

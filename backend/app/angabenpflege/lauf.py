@@ -9,7 +9,7 @@ import asyncio
 import logging
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import REGELSTAND, glaetten
+from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, glaetten
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.config import settings
 from backend.app.core.database import db
@@ -24,14 +24,17 @@ UNGESEHEN = "NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.
 BEKANNT_AB = 2                       # ein Autorenname gilt als bekannt, wenn so viele Bücher ihn tragen
 
 
-async def bekannte_autoren() -> set[str]:
-    aus = {normiert(z["name"]) for z in await db.fetch_all("SELECT name FROM authors")}
-    zahl: dict[str, int] = {}
+async def bekannte_autoren() -> Bekannte:
+    """Jeder Autorenname mit der Zahl seiner Bücher; ein Name aus der Autorenliste zählt mindestens BEKANNT_AB."""
+    zahl: Bekannte = {}
     for z in await db.fetch_all("SELECT author FROM books WHERE author != ''"):
         for name in z["author"].split(","):
-            n = normiert(name)
-            zahl[n] = zahl.get(n, 0) + 1
-    return aus | {n for n, k in zahl.items() if k >= BEKANNT_AB and n}
+            if n := normiert(name):
+                zahl[n] = zahl.get(n, 0) + 1
+    for z in await db.fetch_all("SELECT name FROM authors"):
+        n = normiert(z["name"])
+        zahl[n] = max(zahl.get(n, 0), BEKANNT_AB)
+    return {n: k for n, k in zahl.items() if k >= BEKANNT_AB}
 
 
 class Glaetten(Auftrag):
@@ -41,7 +44,7 @@ class Glaetten(Auftrag):
     def __init__(self) -> None:
         super().__init__()
         self._anstoss = asyncio.Lock()
-        self._bekannte: set[str] | None = None
+        self._bekannte: Bekannte | None = None
 
     def abstand_s(self) -> float:
         return 0
