@@ -29,3 +29,19 @@ def test_erkannt(titel, datei, name, jahr, nr, sonder):
 ])
 def test_kein_heft(titel):
     assert heft(titel, "", HEUTE) is None
+
+
+def test_weitere_schreibweisen():
+    """BF-138: Schreibweisen aus alten Ablagen; erfundene Zeitschriften."""
+    from backend.app.zeitschrift.einordnen import schluessel
+    a = heft("Ft 2007.01")
+    assert (a.zeitschrift, a.ausgabe.jahr, a.ausgabe.nr) == ("Ft", 2007, 1)
+    b = heft("Q.R. (022017)")
+    assert (b.zeitschrift, b.ausgabe.jahr, b.ausgabe.nr) == ("Q.R.", 2017, 2)
+    c = heft("DIE WOCHE - Nr. 13, 24.03.2022")
+    assert (c.zeitschrift, c.ausgabe.jahr, c.ausgabe.nr) == ("DIE WOCHE", 2022, 13)
+    d = heft("DIE-WOCHE-gesamt-15-2022-07.04.2022")
+    assert (d.zeitschrift, d.ausgabe.nr) == ("DIE WOCHE", 15)
+    e = heft("(Ebook - German) Probe-Magazin - Ausgabe 05.2003")
+    assert (e.zeitschrift, e.ausgabe.jahr, e.ausgabe.nr) == ("Probe-Magazin", 2003, 5)
+    assert schluessel("F't Magazin") == schluessel("Ft") and schluessel("Probe-Magazin") != schluessel("Probe")

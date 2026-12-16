@@ -15,11 +15,16 @@ from backend.app.zeitschrift.erkennen import Heft, heft
 logger = logging.getLogger("buecherfreunde.zeitschrift")
 NEU_AB = 2                    # so viele Hefte eines Namens legen eine neue Zeitschrift an
 FARBE = "#0e7490"
+GATTUNGSWOERTER = ("magazine", "magazin", "zeitschrift")
 
 
 def schluessel(name: str) -> str:
-    """Gleich geschrieben im Sinn der Zeitschrift: "Spielheft Technik" und "SpielheftTechnik" sind eine."""
-    return normiert(name).replace(" ", "")
+    """Gleich geschrieben im Sinn der Zeitschrift: "Spielheft Technik" und "SpielheftTechnik" sind eine, "f't Magazin" und
+    "Ft" auch (ein Gattungswort am Ende zählt nicht)."""
+    woerter = name.split()
+    if len(woerter) > 1 and normiert(woerter[-1]) in GATTUNGSWOERTER:
+        woerter = woerter[:-1]
+    return normiert(" ".join(woerter)).replace(" ", "")
 
 
 async def einordnen() -> int:
