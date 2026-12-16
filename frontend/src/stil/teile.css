@@ -53,6 +53,7 @@ button.chip:hover, a.chip:hover { color: var(--tinte); box-shadow: 0 0 0 1px rgb
 .tabelle .r { text-align: right; }
 .weit { overflow-x: auto; }
 .marke-text { display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 500; }
+i.fa-solid { font-weight: 900; } i.fa-brands { font-weight: 400; }   /* ein Zeichen behält seinen Schnitt, auch in Marken mit eigenem Gewicht */
 .marke-text.gut { color: var(--gut); } .marke-text.warn { color: var(--warn); } .marke-text.schlecht { color: var(--schlecht); } .marke-text.info { color: var(--info); }
 mark { background: var(--messing-hauch); color: inherit; border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--messing) 40%, transparent); }
 /* Zeichen im Katalog (BF-69): helles Symbol auf der abgedunkelten Farbe des Bereichs (Katalogzeichen, lib/farbton) */
