@@ -3,7 +3,7 @@ und dem, was die ganze Sammlung zeigt.
 
 - Band und reiner Titel aus Titel oder Dateiname (services/reihenangaben.py), der Autor einheitlich geschrieben.
 - Ohne Sprache bekommt ein Buch die Hauptsprache der Sammlung.
-- Nicht dazu gehört ein Buch ohne jede Nummer und ohne Band, und eins, dessen Nummer nur im Dateinamen steht und dessen Autor sonst kein
+- Nicht dazu gehört ein Buch ohne jede Nummer und ohne Band, und eins, dessen Nummer nur im Dateinamen steht (und nicht schon sein Band ist) und dessen Autor sonst kein
   Buch der Sammlung geschrieben hat: so kommen fremde Bücher mit einer Jahreszahl vorn im Dateinamen in eine Reihe.
 - Falsch gelesenes UTF-8 in Titel und Autor wird repariert; schon verlorene Zeichen sind ein Zweifel.
 - Zwei Bücher mit demselben Band sind ein Zweifel, den der Nutzer selbst ansieht.
@@ -41,14 +41,16 @@ def vorschlaege(reihe: str, buecher: list[Buchstand], quelle: dict[int, tuple[st
     quelle = quelle or {}
     gelesen = {b.id: reihenangaben.lesen(b.titel, b.autor, b.dateiname, reihe) for b in buecher}
     haupt = hauptsprache(b.sprache for b in buecher)
-    sicher = [b for b in buecher if gelesen[b.id].quelle == "titel"]           # die Nummer steht im Titel: gehört dazu
+    # gehört sicher dazu: die Nummer steht im Titel, oder der Band stimmt schon mit ihr überein (nach einer Pflege steht sie nur noch dort)
+    bestaetigt = {b.id for b in buecher if gelesen[b.id].band and gelesen[b.id].band == b.band}
+    sicher = [b for b in buecher if gelesen[b.id].quelle == "titel" or b.id in bestaetigt]
     autoren_der_reihe = set().union(*(_schluessel(b.autor) for b in sicher)) if sicher else set()
     heraus: dict[int, str] = {}
     for b in buecher:
         e = gelesen[b.id]
         if not e.band and not b.band:
             heraus[b.id] = "Weder Titel noch Dateiname nennen eine Nummer, und es hat keinen Band"
-        elif e.quelle == "dateiname" and autoren_der_reihe and (eigene := _schluessel(b.autor)) and not eigene & autoren_der_reihe:
+        elif e.quelle == "dateiname" and b.id not in bestaetigt and autoren_der_reihe and (eigene := _schluessel(b.autor)) and not eigene & autoren_der_reihe:
             heraus[b.id] = f"Die Nummer {e.band} steht nur im Dateinamen, und der Autor schreibt sonst kein Buch dieser Sammlung"
     belegt = Counter(gelesen[b.id].band for b in buecher if b.id not in heraus)
     ergebnis = []

@@ -84,3 +84,13 @@ async def test_band_folgt_der_weiterleitung(netz, test_db):
     assert a is not None and a.seite == "Das Tor der tausend Monde" and a.titel == "Das Tor der tausend Monde"
     assert all(dict(x.felder) == {"action": "raw"} for x in netz.anfragen)
     assert await reihenwiki_.band("https://wiki.example/wiki/", "Quelle:SF{band}", 13, "Titel", "Autor", 5) is None
+
+
+async def test_nach_der_pflege_bleibt_alles_drin(client, auth_headers, test_db):
+    """Gepflegte Hefte tragen die Nummer nur noch im Band und im Dateinamen; das macht sie nicht fremd."""
+    s = await sammlung_erstellen(test_db, name="Sternenfahrer")
+    await _heft(test_db, s, 1, "Die Welt der tausend Monde", "Erna Beispiel", "2550 - Die Welt.epub", "2550", "de")
+    await _heft(test_db, s, 2, "Reise in die Leere", "", "2533 - Reise in die Leere.epub", "2533", "de")
+    await _heft(test_db, s, 3, "Ein fremder Roman", "Otto Muster", "2009 - Ein fremder Roman.epub", "", "de")
+    v = (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]
+    assert [x["titel"] for x in v if x["heraus"]] == ["Ein fremder Roman"]
