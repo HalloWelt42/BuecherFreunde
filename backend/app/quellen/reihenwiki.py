@@ -11,6 +11,7 @@ Antworten bleiben im Vorrat, ein zweiter Abgleich fragt also nur, was neu ist.""
 
 from __future__ import annotations
 
+import html
 import math
 import re
 from urllib.parse import quote, urlsplit
@@ -101,21 +102,26 @@ def felder(vorlage: str) -> dict[str, str]:
     return aus
 
 
+def _zeichen(wert: str) -> str:
+    """Benannte Zeichen ("&nbsp;", "&shy;") zu echten, vor allem anderen: sonst trennt ihr "&" Autoren. Weiche Trennstellen fallen weg."""
+    return html.unescape(wert).replace("\u00ad", "").replace("\u00a0", " ")
+
+
 def klartext(wert: str) -> str:
     """Wiki-Auszeichnung zu schlichtem Text: Verweise zu ihrem Text, Anmerkungen und innere Vorlagen weg, Leerzeichen wie gewohnt."""
-    text = _ANMERKUNG.sub("", wert)
+    text = _ANMERKUNG.sub("", _zeichen(wert))
     text = _VERWEIS.sub(r"\1", text)
     text = _AUSSEN.sub(r"\1", text)
     while (neu := re.sub(r"\{\{[^{}]*\}\}", "", text)) != text:
         text = neu
-    text = re.sub(r"'{2,}", "", text).replace("&nbsp;", " ")
+    text = re.sub(r"'{2,}", "", text)
     text = re.sub(r"<[^>]+>", " ", text)
     return re.sub(r"\s+", " ", text).strip(" ,;")
 
 
 def autoren(wert: str) -> list[str]:
     """Mehrere Autoren eines Felds, je einer; was in Klammern dahinter steht (Mitarbeit, Pseudonym), gehört nicht zum Namen."""
-    ohne = _ANMERKUNG.sub("", wert)
+    ohne = _ANMERKUNG.sub("", _zeichen(wert))
     ohne = re.sub(r"''\(.*?\)''|\([^)]*\)", "", ohne)
     namen = [klartext(n) for n in _AUTOREN_TRENNER.split(_VERWEIS.sub(r"\1", ohne))]
     return [n for n in namen if n and n not in ("-", "–", "?")]

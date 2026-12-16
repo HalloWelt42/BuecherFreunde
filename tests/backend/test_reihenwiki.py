@@ -40,3 +40,8 @@ def test_crawl_delay_nur_fuer_alle():
     assert reihenwiki.crawl_delay(robots) == 5
     assert reihenwiki.crawl_delay("") == 0
 
+
+
+def test_benannte_zeichen():
+    assert reihenwiki.autoren("[[H.&nbsp;G. Probst]] & [[Erna Beispiel]]") == ["H. G. Probst", "Erna Beispiel"]
+    assert reihenwiki.klartext("Der Versuchs&shy;garten") == "Der Versuchsgarten"
