@@ -589,6 +589,18 @@ Tabellen: `sammlung_vorschlag` (`schluessel` je Zeile ein Regelfund `reihe|autor
 `ki`, `ki_geprueft`, `stand` offen/angelegt/verworfen, `sammlung_id`, `gefunden_am`, `geaendert_am`) und
 `sammlung_vorschlag_buch` (`vorschlag_id`, `buch_id`, `band`).
 
+### Angaben einer Sammlung prüfen (BF-129)
+
+| Weg | Antwort |
+|---|---|
+| `GET /api/collections/{id}/pflege` | `{sammlung_id, name, buecher, vorschlaege: [{buch_id, titel, dateiname, aenderungen: [{feld, alt, neu, herkunft, grund}], heraus, zweifel: [str]}]}`; nur Bücher mit Änderung oder Zweifel. `feld` ist `band`, `titel`, `autor` oder `sprache`, `herkunft` `regel`, `quelle` oder `ki`; `heraus` mit Grund: das Buch gehört nicht in die Sammlung. Ändert nichts |
+| `POST /api/collections/{id}/pflege` `{ids}` | übernimmt für diese Bücher, was die Vorschläge in diesem Augenblick sagen (nie Werte aus der Anfrage): `{geaendert, herausgenommen}`. Herausgenommen verliert Sammlung und Band; geändert gilt als von Hand bearbeitet |
+
+Beide brauchen `bearbeiten`; unbekannte Sammlung 404. Die Regeln (sammlungspflege/regeln.py): Band und reiner Titel aus Titel
+oder Dateiname (services/reihenangaben.py, kennt die Reihe der Sammlung, auch "2550 - Titel", verschriebene Namen und
+Abkürzungen), Autor einheitlich "Vorname Nachname" mit "; ", ohne Sprache die Hauptsprache der Sammlung. Nicht dazu gehört ein
+Buch ohne Nummer und ohne Band, oder eins mit der Nummer nur im Dateinamen, dessen Autor sonst kein Buch der Sammlung schreibt.
+
 ## Lücken (BF-75)
 
 Plan und Entscheidungen in [LUECKEN.md](LUECKEN.md); gebaut in `backend/app/luecken/` (`bandnummer.py` liest Nummern, `rechnen.py`

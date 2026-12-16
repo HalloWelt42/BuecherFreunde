@@ -1,6 +1,6 @@
 // Sammlungen, dazu die festen Listen der Arten und Gattungen
 import { del, get, patch, post, put } from "./client";
-import type { Art, Buch, Gattung, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
+import type { Art, Buch, Gattung, Pflegeansicht, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
 
 export const ladeTypen = (): Promise<Art[]> => get("/api/collections/typen");
 export const ladeGattungen = (): Promise<Gattung[]> => get("/api/collections/gattungen");
@@ -28,3 +28,7 @@ export const vorschlagsstand = (): Promise<Vorschlagsstand> => get("/api/collect
 /** Ohne Änderung so, wie gefunden; sonst mit eigenem Namen und nur den gewählten Büchern */
 export const legeVorschlagAn = (id: number, aenderung?: { name: string; book_ids: number[] }): Promise<Sammlung> => post(`/api/collections/vorschlaege/${id}/anlegen`, aenderung);
 export const verwirfVorschlag = (id: number): Promise<unknown> => post(`/api/collections/vorschlaege/${id}/verwerfen`);
+
+/** Angaben einer Sammlung prüfen (BF-129): die Vorschläge, und die angehakten übernehmen */
+export const ladePflege = (id: number): Promise<Pflegeansicht> => get(`/api/collections/${id}/pflege`);
+export const uebernimmPflege = (id: number, ids: number[]): Promise<{ geaendert: number; herausgenommen: number }> => post(`/api/collections/${id}/pflege`, { ids });

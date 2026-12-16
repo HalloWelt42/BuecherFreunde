@@ -31,6 +31,7 @@
   import { ich } from "../../lib/stand/ich.svelte";
   import { brauchbar, gezogeneDateien } from "../hinzu/dateien";
   import Lueckenregal from "./Lueckenregal.svelte";
+  import Pflegefenster from "./Pflegefenster.svelte";
   import { Lueckenstand } from "./lueckenstand.svelte";
 
   let { params }: { params: Record<string, string> } = $props();
@@ -44,6 +45,7 @@
   let fehler = $state("");
   let geladen = $state(false);
   let bearbeiten = $state(false);
+  let pflegen = $state(false);
   let art = $derived(regalansicht.art);
   let wort = $derived((route.params as Record<string, string>).q ?? "");
   let eintraege = $derived(liste.map(alsEintrag));
@@ -135,6 +137,7 @@
     <Segment name="Ansicht" nurSymbole werte={regalarten} wert={art} onwahl={(w) => (regalansicht.art = w)} />
     {#if mitHochladen}<Knopf text="Hochladen" symbol="cloud-arrow-up" klein gesperrt={!sammlung} titel="Dateien oder eine ZIP in diese Sammlung, über die Vorschau" onclick={() => feld?.click()} />{/if}
     <Knopf text="Zuordnen" symbol="right-left" klein href="/zuordnen/sammlung/{id}" />
+    {#if ich.darf("bearbeiten")}<Knopf text="Angaben prüfen" symbol="list-check" klein gesperrt={!sammlung} titel="Band, Titel, Autor und Sprache aller Bücher prüfen, mit Vorschau" onclick={() => (pflegen = true)} />{/if}
     <Knopf text="Bearbeiten" symbol="pen" klein gesperrt={!sammlung} onclick={() => (bearbeiten = true)} />
   </span>
 </div>
@@ -160,4 +163,5 @@
 </div>
 {#if mitHochladen}<input type="file" multiple accept=".pdf,.epub,.mobi,.txt,.md,.zip" hidden bind:this={feld} onchange={gewaehlt} />{/if}
 
+{#if pflegen}<Pflegefenster sammlung={id} onschliessen={() => (pflegen = false)} />{/if}
 {#if bearbeiten && sammlung}<Sammlungsformular {sammlung} onschliessen={() => (bearbeiten = false)} />{/if}

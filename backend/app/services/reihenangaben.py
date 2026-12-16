@@ -17,13 +17,13 @@ from difflib import SequenceMatcher
 from pydantic import BaseModel
 
 from backend.app.services.autorennamen import zerlegen
-from backend.app.services.sammlungsfinder import autor_schluessel, erster_autor, normiert, ohne_autor
+from backend.app.services.sammlungsfinder import autor_schluessel, erkennen, erster_autor, normiert, ohne_autor
 
 NUMMER_STELLEN = 5
 _TRENNER = re.compile(r"\s+-\s*|\s*-\s+|\s*:\s+")                     # " - ", "2547- Titel", "Reihe: Titel"; nie "Raum-Zeit"
 _NUMMER = re.compile(rf"^(?:nr\.?\s*|band\s*|bd\.?\s*|heft\s*|#)?(\d{{1,{NUMMER_STELLEN}}})$", re.I)
 _MIT_NUMMER = re.compile(rf"^(?P<reihe>.*?[^\W\d_].*?)\s+(?:nr\.?\s*|band\s*|bd\.?\s*|heft\s*|#)?(?P<band>\d{{1,{NUMMER_STELLEN}}})$", re.I)
-KUERZEL_HOECHSTENS = 4
+KUERZEL_HOECHSTENS = 6
 AEHNLICH_AB = 0.8                                                      # "Nortlicht Wanderer" ist noch die Reihe
 KEIN_AUTOR = {"unbekannt", "unknown", "anonym", "anonymous", "n a", "na", "autor", "author"}
 
@@ -36,9 +36,11 @@ class Reihenangabe(BaseModel):
 
 
 def _ist_kuerzel(stueck: str, reihe: str) -> bool:
-    """"NW" für "Nordlicht Wanderer", "SF" für "Sternenfahrer": kurz, groß geschrieben, gleicher Anfang, Buchstaben in dieser Folge."""
+    """Etwa "SF" für "Sternenfahrer" oder "DdW" für "Die dunkle Welt": kurz, mehrere Großbuchstaben, gleicher Anfang,
+    die Buchstaben in dieser Folge im Namen."""
     s, r = stueck.strip(), normiert(reihe).replace(" ", "")
-    if not (2 <= len(s) <= KUERZEL_HOECHSTENS and s.isalpha() and s.isupper() and r and s[0].lower() == r[0]):
+    gross = sum(z.isupper() for z in s)
+    if not (2 <= len(s) <= KUERZEL_HOECHSTENS and s.isalpha() and gross >= 2 and s[0].isupper() and r and s[0].lower() == r[0]):
         return False
     rest = iter(r)
     return all(z in rest for z in s.lower())
@@ -52,7 +54,10 @@ def _ist_reihe(stueck: str, reihe: str) -> bool:
 
 
 def _zerlegt(text: str, reihe: str) -> tuple[str, str]:
-    """Band und Titel eines Texts: vorn stehen Nummer und Reihe, der Rest ist der Titel."""
+    """Band und Titel eines Texts: erst die Muster der Reihensuche, wenn sie diese Reihe nennen ("Reihe 3. Titel",
+    "Titel (Reihe 4)"); sonst stehen vorn Nummer und Reihe, der Rest ist der Titel."""
+    if (e := erkennen(text)) and _ist_reihe(e.reihe, reihe):
+        return e.band, e.titel
     stuecke = [s for s in _TRENNER.split(" ".join(text.replace("_", " ").split())) if s]
     band = ""
     for i, stueck in enumerate(stuecke):

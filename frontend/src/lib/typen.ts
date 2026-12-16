@@ -217,6 +217,32 @@ export interface Sammlung extends SammlungKurz {
   buch_anzahl: number;
 }
 
+/** Pflege einer Sammlung (BF-129, GET /api/collections/{id}/pflege): was sich je Buch ändern soll */
+export type Pflegefeld = "band" | "titel" | "autor" | "sprache";
+export interface Pflegeaenderung {
+  feld: Pflegefeld;
+  alt: string;
+  neu: string;
+  herkunft: "regel" | "quelle" | "ki";
+  grund: string;
+}
+export interface Pflegevorschlag {
+  buch_id: number;
+  titel: string;
+  dateiname: string;
+  aenderungen: Pflegeaenderung[];
+  /** mit Grund: das Buch gehört nicht in die Sammlung */
+  heraus: string;
+  /** zum Ansehen, ändert nichts */
+  zweifel: string[];
+}
+export interface Pflegeansicht {
+  sammlung_id: number;
+  name: string;
+  buecher: number;
+  vorschlaege: Pflegevorschlag[];
+}
+
 export interface AutorKurz {
   id: number;
   name: string;

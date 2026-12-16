@@ -32,6 +32,7 @@ from backend.app.api.imports import router as imports_router
 from backend.app.api.metadata import router as metadata_router
 from backend.app.api.search import router as search_router
 from backend.app.api.collections import router as collections_router
+from backend.app.api.sammlungspflege import router as sammlungspflege_router
 from backend.app.api.fundus import router as fundus_router
 from backend.app.api.helfer import router as helfer_router
 from backend.app.api.highlights import router as highlights_router
@@ -197,6 +198,7 @@ app.include_router(bestandsabgleich_router)
 app.include_router(books_router)
 app.include_router(categories_router)
 app.include_router(collections_router)
+app.include_router(sammlungspflege_router)
 app.include_router(config_router)
 app.include_router(einordnung_router)
 app.include_router(einrichtung_router)
