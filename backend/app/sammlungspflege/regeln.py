@@ -8,7 +8,8 @@ und dem, was die ganze Sammlung zeigt.
 - Falsch gelesenes UTF-8 in Titel und Autor wird repariert; schon verlorene Zeichen sind ein Zweifel.
 - Zwei Bücher mit demselben Band sind ein Zweifel, den der Nutzer selbst ansieht.
 - Kennt eine Quelle den Band (das Wiki der Reihe, sammlungspflege/wikiabgleich.py), gilt ihr Autor, und ihr Titel gilt, wenn er
-  dem des Buchs ähnelt (Schreibweise); ein ganz anderer Titel ist ein Zweifel: vielleicht steckt ein anderes Heft in der Datei."""
+  dem des Buchs ähnelt (Schreibweise); ein ganz anderer Titel ist ein Zweifel: vielleicht steckt ein anderes Heft in der Datei.
+- Sonst gilt ein Titel, den die KI geglättet hat (sammlungspflege/kititel.py), solange das Buch noch den Titel trägt, den sie sah."""
 
 from __future__ import annotations
 
@@ -36,9 +37,10 @@ def _aehnlich(a: str, b: str) -> float:
     return SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
 
 
-def vorschlaege(reihe: str, buecher: list[Buchstand], quelle: dict[int, tuple[str, str]] | None = None) -> list[Buchvorschlag]:
+def vorschlaege(reihe: str, buecher: list[Buchstand], quelle: dict[int, tuple[str, str]] | None = None,
+                ki: dict[int, str] | None = None) -> list[Buchvorschlag]:
     """Je Buch die Änderungen der Regeln und der Quelle (Nummer -> Titel, Autor); Bücher ohne Änderung und ohne Zweifel fehlen."""
-    quelle = quelle or {}
+    quelle, ki = quelle or {}, ki or {}
     gelesen = {b.id: reihenangaben.lesen(b.titel, b.autor, b.dateiname, reihe) for b in buecher}
     haupt = hauptsprache(b.sprache for b in buecher)
     # gehört sicher dazu: die Nummer steht im Titel, oder der Band stimmt schon mit ihr überein (nach einer Pflege steht sie nur noch dort)
@@ -76,6 +78,8 @@ def vorschlaege(reihe: str, buecher: list[Buchstand], quelle: dict[int, tuple[st
                     neu["titel"] = (q_titel, f"Schreibweise {QUELLE}", "quelle")
                 else:
                     zweifel.append(f'Laut Wiki der Reihe heißt Band {nummer} "{q_titel}"')
+        if neu["titel"][2] == "regel" and (k := ki.get(b.id)) and k != titel:
+            neu["titel"] = (k, "geglättet von der KI", "ki")          # ein Titel laut Wiki geht vor
         alt = {"band": b.band, "titel": b.titel, "autor": b.autor, "sprache": b.sprache}
         aenderungen = [Aenderung(feld=f, alt=alt[f], neu=wert, herkunft=herkunft, grund=grund)
                        for f, (wert, grund, herkunft) in neu.items() if (wert or f == "autor") and wert != alt[f]]   # ein Platzhalter als Autor wird leer

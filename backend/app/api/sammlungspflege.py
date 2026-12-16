@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from backend.app.core.auth import braucht
 from backend.app.familie.modelle import Profil
 from backend.app.models.grenzen import Nr
-from backend.app.sammlungspflege import dienst, wikiabgleich
+from backend.app.sammlungspflege import dienst, kititel, wikiabgleich
 from backend.app.sammlungspflege.modelle import Pflegeansicht, Uebernehmen, Uebernommen
 from backend.app.sammlungspflege.wikiabgleich import Wikieinstellung, Wikistand
 
@@ -58,3 +58,18 @@ async def wiki_abgleichen(collection_id: Nr, _: Profil = Depends(BEARBEITEN)) ->
         return await wikiabgleich.wikiabgleich.abgleichen(collection_id)
     except wikiabgleich.KeineBaende as f:
         raise HTTPException(status_code=409, detail=str(f)) from None
+
+
+# -- Titel mit der KI glätten (sammlungspflege/kititel.py) -------------------------------------------------------------------
+
+@router.get("/ki", response_model=kititel.Kistand)
+async def ki_lesen(collection_id: Nr, _: Profil = Depends(BEARBEITEN)) -> kititel.Kistand:
+    await _da(collection_id)
+    return await kititel.stand(collection_id)
+
+
+@router.post("/ki/glaetten", response_model=kititel.Kistand)
+async def ki_glaetten(collection_id: Nr, _: Profil = Depends(braucht("ki")), __: Profil = Depends(BEARBEITEN)) -> kititel.Kistand:
+    await _da(collection_id)
+    await kititel.kititel.glaetten(collection_id)
+    return await kititel.stand(collection_id)

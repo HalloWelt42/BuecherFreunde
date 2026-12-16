@@ -10,7 +10,9 @@
   import Haekchen from "../../lib/teile/Haekchen.svelte";
   import Knopf from "../../lib/teile/Knopf.svelte";
   import Zustand from "../../lib/teile/Zustand.svelte";
+  import Kititel from "./Kititel.svelte";
   import Wikiquelle from "./Wikiquelle.svelte";
+  import { ich } from "../../lib/stand/ich.svelte";
   import type { Pflegeansicht, Pflegefeld, Pflegevorschlag } from "../../lib/typen";
 
   let { sammlung, onschliessen }: { sammlung: number; onschliessen: () => void } = $props();
@@ -94,6 +96,7 @@
 
 <Fenster titel="Angaben prüfen" breite="60rem" {onschliessen}>
   <Wikiquelle {sammlung} onneu={() => void laden()} />
+  {#if ich.darf("ki")}<Kititel {sammlung} onneu={() => void laden()} />{/if}
   {#if fehler}
     <Zustand art="fehler" text={fehler} onerneut={() => void laden()} />
   {:else if !ansicht}

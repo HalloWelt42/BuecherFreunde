@@ -607,3 +607,11 @@ export interface Wikistand {
   fehler: number;
   laeuft: boolean;
 }
+
+/** Titel mit der KI glätten (BF-129) */
+export interface Kistand {
+  gesamt: number;
+  fertig: number;
+  fehler: number;
+  laeuft: boolean;
+}

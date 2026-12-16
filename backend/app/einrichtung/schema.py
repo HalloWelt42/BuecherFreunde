@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS einrichtung_aenderung (   -- Wartung: was der Assiste
     angelegt_am TEXT NOT NULL DEFAULT {JETZT}
 );
 CREATE TABLE IF NOT EXISTS einrichtung_auftrag (     -- Prüfung, Neuaufbau, Originale kopieren: fortsetzbar über einen Neustart
-    art TEXT PRIMARY KEY,                            -- pruefung, neuaufbau, kopieren, ligaturen, stimmproben, texterkennung, nachbesserung, markierungslesen, reihenwiki
+    art TEXT PRIMARY KEY,                            -- pruefung, neuaufbau, kopieren, ligaturen, stimmproben, texterkennung, nachbesserung, markierungslesen, reihenwiki, kititel
     stand TEXT NOT NULL DEFAULT 'wartet',            -- wartet, laeuft, pause, fertig, fehler
     gesamt INTEGER NOT NULL DEFAULT 0,
     fertig INTEGER NOT NULL DEFAULT 0,

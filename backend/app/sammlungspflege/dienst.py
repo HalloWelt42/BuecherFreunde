@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.database import db
-from backend.app.sammlungspflege import regeln, wikiabgleich
+from backend.app.sammlungspflege import kititel, regeln, wikiabgleich
 from backend.app.sammlungspflege.modelle import SPALTE, Buchstand, Buchvorschlag, Pflegeansicht, Uebernommen
 
 
@@ -33,7 +33,7 @@ async def _sammlung(sammlung_id: int) -> tuple[str, list[Buchstand]]:
 
 async def vorschlaege(sammlung_id: int) -> tuple[Pflegeansicht, list[Buchvorschlag]]:
     name, buecher = await _sammlung(sammlung_id)
-    alle = regeln.vorschlaege(name, buecher, await wikiabgleich.quellbaende(sammlung_id))
+    alle = regeln.vorschlaege(name, buecher, await wikiabgleich.quellbaende(sammlung_id), await kititel.vorschlaege(sammlung_id))
     return Pflegeansicht(sammlung_id=sammlung_id, name=name, buecher=len(buecher), vorschlaege=alle), alle
 
 

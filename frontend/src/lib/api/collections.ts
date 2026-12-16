@@ -1,6 +1,6 @@
 // Sammlungen, dazu die festen Listen der Arten und Gattungen
 import { del, get, patch, post, put } from "./client";
-import type { Art, Buch, Gattung, Pflegeansicht, Wikieinstellung, Wikistand, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
+import type { Art, Buch, Gattung, Kistand, Pflegeansicht, Wikieinstellung, Wikistand, Sammlung, Sammlungseinstellungen, Sammlungsvorschlag, Vorschlagsstand } from "../typen";
 
 export const ladeTypen = (): Promise<Art[]> => get("/api/collections/typen");
 export const ladeGattungen = (): Promise<Gattung[]> => get("/api/collections/gattungen");
@@ -35,3 +35,5 @@ export const uebernimmPflege = (id: number, ids: number[]): Promise<{ geaendert:
 export const ladeWiki = (id: number): Promise<Wikistand> => get(`/api/collections/${id}/pflege/wiki`);
 export const stelleWikiEin = (id: number, e: Wikieinstellung | null): Promise<Wikistand> => put(`/api/collections/${id}/pflege/wiki`, e);
 export const gleicheWikiAb = (id: number): Promise<Wikistand> => post(`/api/collections/${id}/pflege/wiki/abgleichen`, {});
+export const ladeKititel = (id: number): Promise<Kistand> => get(`/api/collections/${id}/pflege/ki`);
+export const glaetteTitel = (id: number): Promise<Kistand> => post(`/api/collections/${id}/pflege/ki/glaetten`, {});

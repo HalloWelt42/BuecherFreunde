@@ -94,3 +94,29 @@ async def test_nach_der_pflege_bleibt_alles_drin(client, auth_headers, test_db):
     await _heft(test_db, s, 3, "Ein fremder Roman", "Otto Muster", "2009 - Ein fremder Roman.epub", "", "de")
     v = (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]
     assert [x["titel"] for x in v if x["heraus"]] == ["Ein fremder Roman"]
+
+
+async def test_titel_mit_der_ki_glaetten(client, auth_headers, test_db, monkeypatch):
+    import json as json_
+    from backend.app.sammlungspflege import kititel as modul
+
+    async def antwort(_system, nutzer, *_a, **_k):
+        return {"titel": [{"nr": x["nr"], "titel": x["titel"].replace("Gluecks", "Glücks").replace("Des", "des")} for x in json_.loads(nutzer)]}
+
+    monkeypatch.setattr(modul.ki, "json_antwort", antwort)
+    monkeypatch.setattr(modul.settings, "einordnen_abstand_s", 0)
+    s = await sammlung_erstellen(test_db, name="Sternenfahrer")
+    a = await _heft(test_db, s, 1, "Garten Des Gluecks", "Erna Beispiel", "3 - Zeit.epub", "3", "de")
+    b = await _heft(test_db, s, 2, "Ein heller Morgen", "Erna Beispiel", "4 - Morgen.epub", "4", "de")
+    r = await client.post(f"/api/collections/{s}/pflege/ki/glaetten", headers=auth_headers)
+    assert r.status_code == 200, r.text
+    await modul.kititel.warten()
+    assert (await client.get(f"/api/collections/{s}/pflege/ki", headers=auth_headers)).json()["fertig"] == 2
+    v = {x["buch_id"]: x for x in (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]}
+    assert [(x["feld"], x["neu"], x["herkunft"]) for x in v[a]["aenderungen"]] == [("titel", "Garten des Glücks", "ki")]
+    assert b not in v                                                                    # unverändert: kein Vorschlag
+    await test_db.execute("UPDATE books SET title = 'Von Hand' WHERE id = ?", (a,))
+    await test_db.commit()
+    v = {x["buch_id"] for x in (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]}
+    assert a not in v                                                                    # die KI sah einen anderen Titel
+    await modul.kititel.stoppen()

@@ -520,6 +520,14 @@ CREATE TABLE IF NOT EXISTS reihe_wiki (              -- Wiki einer Sammlung (BF-
     autor_feld TEXT NOT NULL DEFAULT 'Autor',
     geaendert_am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+CREATE TABLE IF NOT EXISTS pflege_ki_titel (         -- Titel, wie die KI sie glätten würde (BF-129, sammlungspflege/kititel.py); ändert kein Buch
+    buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    sammlung_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    vorher TEXT NOT NULL,                            -- der Titel, den die KI sah; gilt nur, solange das Buch ihn noch trägt
+    titel TEXT NOT NULL DEFAULT '',
+    stand TEXT NOT NULL DEFAULT 'offen',             -- offen, fertig, fehler
+    grund TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS reihe_wiki_band (         -- je Band der Stand des Abgleichs: offen, fertig, fehlt (keine Seite), fehler (mit Grund)
     sammlung_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     nummer INTEGER NOT NULL,
