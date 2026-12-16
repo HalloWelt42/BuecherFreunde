@@ -38,7 +38,7 @@ const katalog: Katalog = { bereiche: [technik, romane], regale: [], ohne_kategor
 function buch(id: number, title: string): Buch {
   return {
     id, hash: "", title, author: "Edda Brannberg", publisher: "", file_format: "epub", file_size: 1, cover_path: "", page_count: 0, year: null, isbn: "", typ: "", gattung: "",
-    umschlag: "gestaltet", umschlag_schlicht: false, umschlag_wahl: "", sammlung_id: null, band_nummer: "", is_favorite: false, is_to_read: false, rating: 0,
+    umschlag: "gestaltet", umschlag_schlicht: false, umschlag_wahl: "", sammlung_id: null, band_nummer: "", ausgabe_jahr: null, ausgabe_nr: null, sonderheft: false, is_favorite: false, is_to_read: false, rating: 0,
     reading_position: "", last_read_at: null, categories: [], sammlung: null, created_at: "", updated_at: "",
   };
 }

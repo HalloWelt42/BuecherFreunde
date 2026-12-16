@@ -53,7 +53,7 @@ router = APIRouter(prefix="/api/books", tags=["Bücher"])
 
 # Die Spalten eines Buchs in der Liste (BookListItem), für jede Abfrage, die Listeneinträge liefert
 LISTENSPALTEN = ("id", "hash", "title", "author", "publisher", "file_format", "file_size", "cover_path", "page_count", "year", "isbn",
-                 "typ", "gattung", "umschlag_wahl", "umschlag_schlicht", "sammlung_id", "band_nummer", "alter_von", "alter_bis", "alter_quelle",
+                 "typ", "gattung", "umschlag_wahl", "umschlag_schlicht", "sammlung_id", "band_nummer", "ausgabe_jahr", "ausgabe_nr", "sonderheft", "alter_von", "alter_bis", "alter_quelle",
                  "created_at", "updated_at")
 
 

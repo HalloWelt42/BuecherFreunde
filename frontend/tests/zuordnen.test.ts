@@ -7,7 +7,7 @@ import type { Buch } from "../src/lib/typen";
 function buch(id: number, title: string, mehr: Partial<Buch> = {}): Buch {
   return {
     id, hash: "", title, author: "Jorin Sandvik", publisher: "", file_format: "epub", file_size: 1, cover_path: "", page_count: 0, year: null, isbn: "", typ: "", gattung: "",
-    umschlag: "titelseite", umschlag_schlicht: false, umschlag_wahl: "", sammlung_id: null, band_nummer: "", is_favorite: false, is_to_read: false, rating: 0,
+    umschlag: "titelseite", umschlag_schlicht: false, umschlag_wahl: "", sammlung_id: null, band_nummer: "", ausgabe_jahr: null, ausgabe_nr: null, sonderheft: false, is_favorite: false, is_to_read: false, rating: 0,
     reading_position: "", last_read_at: null, categories: [], sammlung: null, created_at: "", updated_at: "", ...mehr,
   };
 }
@@ -32,7 +32,7 @@ describe("Reihenfolge beim Ziehen", () => {
   });
 
   it("fragt vor dem Durchzählen nur, wenn Nummern verloren gehen", () => {
-    const b = (id: number, band_nummer: string) => ({ id, title: `Titel ${id}`, band_nummer });
+    const b = (id: number, band_nummer: string) => ({ id, ausgabe_jahr: null, ausgabe_nr: null, sonderheft: false, title: `Titel ${id}`, band_nummer });
     expect(vergibtNeu([b(1, "1"), b(2, "2"), b(3, "3")])).toBe(false);
     expect(vergibtNeu([b(1, "1"), b(2, "12")])).toBe(true);
     expect(vergibtNeu([b(1, "1"), b(2, "")])).toBe(true);

@@ -211,9 +211,17 @@ export interface SammlungKurz {
   color?: string;
 }
 
+export type Sammlungsart = "reihe" | "zeitschrift";
+
 export interface Sammlung extends SammlungKurz {
   description: string;
   color: string;
+  /** Reihe: Bände; Zeitschrift: Jahrgang und Ausgabe (BF-131) */
+  art: Sammlungsart;
+  /** Erscheinungsfolge einer Zeitschrift; leer ohne */
+  hefte_je_jahr: number | null;
+  ab_jahr: number | null;
+  bis_jahr: number | null;
   buch_anzahl: number;
 }
 
@@ -288,6 +296,10 @@ export interface Buch {
   umschlag_wahl: "" | Umschlagart;
   sammlung_id: number | null;
   band_nummer: string;
+  /** Heft einer Zeitschrift (BF-131): Jahrgang, Nummer im Jahr, Sonderheft neben der Folge */
+  ausgabe_jahr: number | null;
+  ausgabe_nr: number | null;
+  sonderheft: boolean;
   is_favorite: boolean;
   is_to_read: boolean;
   rating: number;

@@ -46,7 +46,10 @@ def bandfolge(spalte: str) -> tuple[Teil, ...]:
             Teil(spalte, text=True))
 
 
-BANDFOLGE = bandfolge("b.band_nummer")
+# Hefte einer Zeitschrift (BF-131) nach Jahrgang, die Folge vor den Sonderheften, dann nach Nummer; Bände einer Reihe haben
+# keinen Jahrgang, für sie gilt allein die Bandfolge.
+AUSGABENFOLGE = (Teil("b.ausgabe_jahr"), Teil("b.sonderheft", fest="ASC"), Teil("(b.ausgabe_nr IS NULL)", fest="ASC"), Teil("b.ausgabe_nr"))
+BANDFOLGE = AUSGABENFOLGE + bandfolge("b.band_nummer")
 
 SORTIERUNGEN: dict[str, tuple[Teil, ...]] = {
     "titel": (Teil("b.title", text=True),),

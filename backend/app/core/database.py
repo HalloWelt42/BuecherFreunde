@@ -609,6 +609,14 @@ NEUBAU_SPALTEN: tuple[tuple[str, str, str], ...] = (
     ("aufnahme", "entpacken", "INTEGER NOT NULL DEFAULT 0"),       # 1: eine ZIP als Material Teil für Teil auspacken
     # Lücken in Sammlungen (BF-75, luecken/)
     ("collections", "luecken", "INTEGER NOT NULL DEFAULT 1"),      # 1: fehlende Bände stehen als Platzhalter im Regal
+    # Zeitschriften (BF-131, zeitschrift/)
+    ("collections", "art", "TEXT NOT NULL DEFAULT 'reihe'"),       # reihe: Bände; zeitschrift: Jahrgang und Ausgabe
+    ("collections", "hefte_je_jahr", "INTEGER DEFAULT NULL"),      # Erscheinungsfolge einer Zeitschrift; leer: keine Lücken
+    ("collections", "ab_jahr", "INTEGER DEFAULT NULL"),
+    ("collections", "bis_jahr", "INTEGER DEFAULT NULL"),           # leer: erscheint bis heute
+    ("books", "ausgabe_jahr", "INTEGER DEFAULT NULL"),             # Jahrgang eines Hefts einer Zeitschrift
+    ("books", "ausgabe_nr", "INTEGER DEFAULT NULL"),               # Nummer im Jahrgang; leer bei einem Sonderheft ohne Nummer
+    ("books", "sonderheft", "INTEGER NOT NULL DEFAULT 0"),         # 1: neben der Folge, zählt nie als Lücke
 )
 
 

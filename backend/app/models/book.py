@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, computed
 
 from backend.app.models.grenzen import Autor, Band, Beschreibung, Isbn, Jahr, Lesealter, Nr, Seiten, Sprache, Titel, Verlag
 from backend.app.services.storage import umschlag_stand
+from backend.app.zeitschrift.modelle import Ausgabenummer
 
 # Feste Typen eines Buchs (nicht löschbar, nicht änderbar); leer: ein Buch
 TYPEN = [
@@ -68,7 +69,7 @@ VON_HAND: Einordnung = "hand"
 FELDER_DER_EINORDNUNG = frozenset({"typ", "gattung"})     # wer eins davon setzt, hat von Hand eingeordnet
 DARSTELLUNG = frozenset({"umschlag_wahl"})                # Wahl der Darstellung: keine Bearbeitung der Angaben
 FELDER_DES_ALTERS = frozenset({"alter_von", "alter_bis"})  # wer eins davon setzt, überschreibt die Angabe der Quelle (BF-78)
-LEERBAR = frozenset({"year"}) | FELDER_DES_ALTERS          # diese Felder leert null; die übrigen bleiben dann, wie sie sind
+LEERBAR = frozenset({"year", "ausgabe_jahr", "ausgabe_nr"}) | FELDER_DES_ALTERS          # diese Felder leert null; die übrigen bleiben dann, wie sie sind
 
 
 def umschlag_zeigen(wahl: UmschlagWahl, schlicht: bool) -> Umschlag:
@@ -117,6 +118,9 @@ class BookListItem(Umschlagangaben):
     typ: str = ""
     sammlung_id: int | None = None
     band_nummer: str = ""
+    ausgabe_jahr: int | None = None
+    ausgabe_nr: int | None = None
+    sonderheft: bool = False
     is_favorite: bool = False
     is_to_read: bool = False
     rating: int = 0
@@ -176,6 +180,9 @@ class BookResponse(Umschlagangaben):
     typ: str = ""
     sammlung_id: int | None = None
     band_nummer: str = ""
+    ausgabe_jahr: int | None = None
+    ausgabe_nr: int | None = None
+    sonderheft: bool = False
     is_favorite: bool = False
     is_to_read: bool = False
     rating: int = 0
@@ -223,6 +230,9 @@ class BookUpdate(BaseModel):
     umschlag_wahl: UmschlagWahl | None = None
     sammlung_id: Nr | None = None
     band_nummer: Band | None = None
+    ausgabe_jahr: Jahr | None = None                # Heft einer Zeitschrift (BF-131); null leert
+    ausgabe_nr: Ausgabenummer | None = None
+    sonderheft: bool | None = None
     alter_von: Lesealter | None = None
     alter_bis: Lesealter | None = None
 

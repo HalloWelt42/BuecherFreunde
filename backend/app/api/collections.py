@@ -20,6 +20,7 @@ from backend.app.models.grenzen import AUSWAHL_HOECHSTENS, AlsEintragAb, Band, F
 from backend.app.services import sammlungen, vorschlaege
 from backend.app.services.buchliste import BANDORDNUNG
 from backend.app.services.sammlungsfinder import SuchStand, sammlungsfinder
+from backend.app.zeitschrift.modelle import ART_VORGABE, Erscheinungsfolge, Sammlungsart
 
 router = APIRouter(prefix="/api/collections", tags=["Sammlungen"])
 
@@ -32,12 +33,24 @@ class CollectionCreate(BaseModel):
     name: Sammlungsname
     description: Sammlungsbeschreibung = ""
     color: Farbe = FARBE_VORGABE
+    art: Sammlungsart = ART_VORGABE
+    folge: Erscheinungsfolge | None = None          # nur bei einer Zeitschrift (BF-131)
 
 
 class CollectionUpdate(BaseModel):
+    """Was null bleibt, bleibt wie es ist; `folge` leert sich mit `ohne_folge`."""
+
     name: Sammlungsname | None = None
     description: Sammlungsbeschreibung | None = None
     color: Farbe | None = None
+    art: Sammlungsart | None = None
+    folge: Erscheinungsfolge | None = None
+    ohne_folge: bool = False
+
+
+def _folgenspalten(folge: Erscheinungsfolge | None) -> dict:
+    return {"hefte_je_jahr": folge.hefte_je_jahr if folge else None, "ab_jahr": folge.ab_jahr if folge else None,
+            "bis_jahr": folge.bis_jahr if folge else None}
 
 
 class BuchZuordnung(BaseModel):
@@ -182,9 +195,9 @@ async def erstelle_sammlung(
 ):
     """Neue Sammlung erstellen."""
     cursor = await db.execute(
-        """INSERT INTO collections (name, description, color)
-        VALUES (?, ?, ?)""",
-        (data.name, data.description, data.color),
+        """INSERT INTO collections (name, description, color, art, hefte_je_jahr, ab_jahr, bis_jahr)
+        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (data.name, data.description, data.color, data.art, *_folgenspalten(data.folge).values()),
     )
     await db.commit()
     return await db.fetch_one(
@@ -200,7 +213,7 @@ async def hole_sammlung(
     sammlung = await vorhanden.eintrag("collections", collection_id, FEHLT)
     bedingung, werte = Sicht.von(p).bedingung("b.id")
     buecher = await db.fetch_all(f"""
-        SELECT b.id, b.title, b.author, b.isbn, b.file_format, b.cover_path, b.year, b.band_nummer
+        SELECT b.id, b.title, b.author, b.isbn, b.file_format, b.cover_path, b.year, b.band_nummer, b.ausgabe_jahr, b.ausgabe_nr, b.sonderheft
         FROM books b
         WHERE b.sammlung_id = ? AND {bedingung}
         ORDER BY {BANDORDNUNG.sql()}
@@ -221,7 +234,9 @@ async def aktualisiere_sammlung(
 ):
     """Sammlung aktualisieren."""
     await vorhanden.eintrag("collections", collection_id, FEHLT, "id")
-    updates = {k: v for k, v in data.model_dump().items() if v is not None}
+    updates = {k: v for k, v in data.model_dump(exclude={"folge", "ohne_folge"}).items() if v is not None}
+    if data.folge or data.ohne_folge:
+        updates |= _folgenspalten(data.folge)
     if not updates:
         raise HTTPException(status_code=400, detail="Keine Änderungen")
 
