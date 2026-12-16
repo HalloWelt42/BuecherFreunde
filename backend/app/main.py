@@ -59,6 +59,7 @@ from backend.app.codestellen.dienst import codestellen
 from backend.app.einrichtung import anschluesse as einrichtung_anschluesse, zustand as einrichtung_zustand
 from backend.app.einrichtung.auftrag import auftraege as einrichtung_auftraege
 from backend.app.ablage.umbenennen import umbenennen
+from backend.app.zeitschrift.einordnen import einordnen as zeitschrift_einordnen
 from backend.app.einrichtung.nachfuehren import nachfuehren
 from backend.app.codestellen.vorpruefung import vorpruefer
 from backend.app.services import bedeutung, gespraech, nachschlagen, pflege
@@ -140,6 +141,7 @@ async def lifespan(app: FastAPI):
     nachfuehren.starten()                             # Persönliches im Auszug laufend nachführen (BF-82)
     for auftrag in einrichtung_auftraege().values():  # Prüfung, Neuaufbau, Kopieren gehen nach einem Neustart weiter (BF-82)
         await auftrag.nach_neustart()
+    await zeitschrift_einordnen()                     # Hefte im Bestand in ihre Zeitschrift (BF-131)
     await umbenennen.anstossen()                      # Dateinamen in der Kellerwolke, die nicht mehr zu Titel und Autor passen (BF-129)
     im_hintergrund = [asyncio.create_task(pflege.laufen()), asyncio.create_task(eingangsordner.laufen()), asyncio.create_task(nachschlagen.vorwaermen())]
     yield

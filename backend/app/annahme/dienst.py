@@ -34,6 +34,7 @@ from backend.app.codestellen.dienst import codestellen
 from backend.app.core.anschluesse import anschluesse
 from backend.app.core.config import settings
 from backend.app.core.database import db
+from backend.app.zeitschrift.einordnen import einordnen as zeitschrift_einordnen
 from backend.app.material import dienst as material, zugehoerig
 from backend.app.quellen.fehler import QuelleFehler
 from backend.app.services import deckblatt
@@ -610,6 +611,7 @@ class Annahme:
         buch = await eintragen(summe, name, z["groesse"] or (pfad.stat().st_size if pfad else 0), e)
         if zo is not None:
             await uebernehmen.felder_setzen(buch, zo)
+        await zeitschrift_einordnen()                             # ein Heft in seine Zeitschrift (BF-131)
         if pfad is None and not z["knoten"]:
             pfad = await self._datei(z)
         await self._ablegen(z, buch, summe, name, pfad)
