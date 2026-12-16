@@ -62,3 +62,12 @@ def test_namensfolge_nach_mehrheit():
     assert namensfolge("Erika Muster", bek) == "Erika Muster"
     assert namensfolge("Muster Erika, Hans Probe", bek) == "Erika Muster, Hans Probe"
     assert glaetten("Goldgrube", "Muster Erika", bekannte=bek).autor == "Erika Muster"
+
+
+def test_zugehoerigkeit():
+    from backend.app.angabenpflege.regeln import Sammlungsbild, zugehoerigkeit
+    bilder = [Sammlungsbild(id=7, name="Sternfahrer", autoren={"erika muster"})]
+    z = zugehoerigkeit("0023 . Kalte Sonne", "ERIKA MUSTER", "x.epub", "Sternfahrer Nr. 23\nKalte Sonne", bilder)
+    assert z and z.sammlung == 7 and z.band == "23"
+    assert zugehoerigkeit("Kalte Sonne", "Hans Probe", "x.epub", "Sternfahrer Nr. 23", bilder) is None
+    assert zugehoerigkeit("0023 Kalte Sonne", "Erika Muster", "x.epub", "Ein anderer Roman", bilder) is None

@@ -9,7 +9,7 @@ import asyncio
 import logging
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, glaetten
+from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, glaetten, zugehoerigkeit
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.config import settings
 from backend.app.core.database import db
@@ -21,6 +21,7 @@ from backend.app.services.storage import load_fulltext
 logger = logging.getLogger("buecherfreunde.angabenpflege")
 JE_STUECK = 40                       # so viele Bücher je Schritt
 UNGESEHEN = "NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id AND g.regelstand >= ?)"
+SAMMLUNG_AB = 10                     # so viele Bände braucht eine Sammlung, damit Ausreißer zu ihr finden (BF-135)
 BEKANNT_AB = 2                       # ein Autorenname gilt als bekannt, wenn so viele Bücher ihn tragen
 
 
@@ -37,6 +38,17 @@ async def bekannte_autoren() -> Bekannte:
     return {n: k for n, k in zahl.items() if k >= BEKANNT_AB}
 
 
+async def sammlungsbilder() -> list[Sammlungsbild]:
+    """Jede Sammlung ab SAMMLUNG_AB Bänden mit den Autoren ihrer Bände, die größte zuerst."""
+    aus = []
+    for s in await db.fetch_all("""SELECT c.id, c.name, COUNT(b.id) AS n FROM collections c JOIN books b ON b.sammlung_id = c.id
+                                   GROUP BY c.id HAVING n >= ? ORDER BY n DESC""", (SAMMLUNG_AB,)):
+        autoren = {normiert(x) for z in await db.fetch_all("SELECT DISTINCT author FROM books WHERE sammlung_id = ?", (s["id"],))
+                   for x in (z["author"] or "").split(",") if normiert(x)}
+        aus.append(Sammlungsbild(id=s["id"], name=s["name"], autoren=autoren))
+    return aus
+
+
 class Glaetten(Auftrag):
     art = "angabenglaetten"
     was = "Titel und Autor glätten"
@@ -45,6 +57,7 @@ class Glaetten(Auftrag):
         super().__init__()
         self._anstoss = asyncio.Lock()
         self._bekannte: Bekannte | None = None
+        self._bilder: list[Sammlungsbild] | None = None
 
     def abstand_s(self) -> float:
         return 0
@@ -68,27 +81,35 @@ class Glaetten(Auftrag):
                 return
             if await self._offen():
                 self._bekannte = None
+                self._bilder = None
                 await self.beginnen()
 
     async def naechstes(self) -> bool:
-        zeilen = await db.fetch_all("""SELECT id, hash, title, author, sammlung_id, manuell_bearbeitet FROM books b
+        zeilen = await db.fetch_all("""SELECT id, hash, title, author, file_name, sammlung_id, manuell_bearbeitet FROM books b
                                        WHERE {UNGESEHEN} ORDER BY id LIMIT ?""".format(UNGESEHEN=UNGESEHEN), (REGELSTAND, JE_STUECK))
         if not zeilen:
             return False
         if self._bekannte is None:
             self._bekannte = await bekannte_autoren()
+        if self._bilder is None:
+            self._bilder = await sammlungsbilder()
         for z in zeilen:
             gruende = ""
             text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
             g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte)
             if g.wiki and z["sammlung_id"] is None and (sammlung := await self._wikisammlung()):
                 await db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (sammlung, z["id"]))
+            elif z["sammlung_id"] is None and (zu := zugehoerigkeit(z["title"] or "", z["author"] or "", z["file_name"] or "", text, self._bilder)):
+                await db.execute("UPDATE books SET sammlung_id = ?, band_nummer = CASE WHEN ? != '' THEN ? ELSE band_nummer END WHERE id = ?",
+                                 (zu.sammlung, zu.band, zu.band, z["id"]))
+                logger.info("Buch %s in Sammlung %s (%s)", z["id"], zu.sammlung, ", ".join(zu.merkmale))
+                gruende = "In Sammlung"
             if not z["manuell_bearbeitet"]:
                 if (g.titel, g.autor) != (z["title"] or "", z["author"] or "") and g.titel.strip():
                     await db.execute("UPDATE books SET title = ?, author = ?, updated_at = datetime('now') WHERE id = ?", (g.titel, g.autor, z["id"]))
                     if g.autor != (z["author"] or ""):
                         await autoren_verknuepfen(z["id"], g.autor)
-                    gruende = ", ".join(g.gruende)
+                    gruende = ", ".join([x for x in [gruende, *g.gruende] if x])
             alt = await db.fetch_one("SELECT gruende FROM angaben_geglaettet WHERE buch_id = ?", (z["id"],))
             gruende = ", ".join(dict.fromkeys(g for g in ((alt["gruende"] if alt else "") + ", " + gruende).split(", ") if g))
             await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende, regelstand) VALUES (?, ?, ?)", (z["id"], gruende, REGELSTAND))

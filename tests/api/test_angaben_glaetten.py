@@ -30,3 +30,19 @@ async def test_wiki_in_sammlung(test_db, monkeypatch):
     z = await test_db.fetch_one("SELECT b.title, c.name FROM books b JOIN collections c ON c.id = b.sammlung_id WHERE b.id = ?", (w,))
     assert (z["title"], z["name"]) == ("Erfundenes", "Wikibooks")
     await glaetten_lauf.stoppen()
+
+
+async def test_ausreisser_in_sammlung(test_db, monkeypatch):
+    from backend.app.angabenpflege import lauf
+    c = await test_db.execute("INSERT INTO collections (name, description, color) VALUES ('Sternfahrer', '', '#000')")
+    for k in range(10):
+        b = await buch_erstellen(test_db, hash=f"s{k}", title=f"Band {k}", author="Erika Muster")
+        await test_db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (c.lastrowid, b))
+    a = await buch_erstellen(test_db, hash="aus", title="0024 -Kalte Sonne", author="Erika Muster")
+    await test_db.commit()
+    monkeypatch.setattr(lauf, "load_fulltext", lambda h: "Sternfahrer 24" if h == "aus" else "")
+    await glaetten_lauf.anstossen()
+    await glaetten_lauf.warten()
+    z = await test_db.fetch_one("SELECT sammlung_id, band_nummer FROM books WHERE id = ?", (a,))
+    assert (z["sammlung_id"], z["band_nummer"]) == (c.lastrowid, "24")
+    await glaetten_lauf.stoppen()

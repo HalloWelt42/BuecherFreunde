@@ -25,7 +25,7 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 5                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 6                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -53,6 +53,38 @@ def wikititel(titel: str, volltext: str) -> str:
         return titel
     erste = next((z.strip() for z in volltext.splitlines() if z.strip()), "")
     return erste[:200] or titel
+
+
+_NUMMER_VORN = re.compile(r"\s*(\d{1,4})\s*[.\-:_ ]")
+ANFANG = 3000                               # so viele Zeichen am Anfang des Texts nennen eine Reihe (Titelei)
+
+
+class Sammlungsbild(BaseModel):
+    """Was eine Sammlung ausmacht, für das Erkennen von Ausreißern (BF-135)."""
+    id: int
+    name: str
+    autoren: set[str]                       # normiert
+
+
+class Zugehoerigkeit(BaseModel):
+    sammlung: int
+    merkmale: list[str]
+    band: str = ""
+
+
+def zugehoerigkeit(titel: str, autor: str, datei: str, volltext: str, bilder: list[Sammlungsbild]) -> Zugehoerigkeit | None:
+    """Die Sammlung, zu der ein Buch ohne Sammlung gehört: ihr Name im Anfang des Texts oder im Dateinamen, und dazu ein Autor
+    der Sammlung oder eine Nummer vorn im Titel. Ein Merkmal allein reicht nie."""
+    anfang, datei = volltext[:ANFANG].casefold(), (datei or "").casefold()
+    namen = {normiert(x) for x in (autor or "").split(",") if normiert(x)}
+    nummer = _NUMMER_VORN.match(titel or "")
+    for s in bilder:
+        n = s.name.casefold()
+        merkmale = [m for m, ja in (("Text", n in anfang), ("Datei", n in datei), ("Autor", bool(namen & s.autoren)),
+                                     ("Nummer", bool(nummer))) if ja]
+        if len(merkmale) >= 2 and ("Text" in merkmale or "Datei" in merkmale):
+            return Zugehoerigkeit(sammlung=s.id, merkmale=merkmale, band=str(int(nummer.group(1))) if nummer else "")
+    return None
 
 
 class Geglaettet(BaseModel):
