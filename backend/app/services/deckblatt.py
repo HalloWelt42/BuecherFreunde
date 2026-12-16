@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from bs4 import BeautifulSoup
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 
 logger = logging.getLogger("buecherfreunde.deckblatt")
 BREITE, HOEHE = 800, 1200
@@ -33,6 +33,11 @@ SCHLICHT_GROESSE = (60, 90)            # so klein wird der Umschlag für den Bef
 SCHLICHT_HELL_UEBER = 230              # Helligkeit (0 bis 255), über der ein Bildpunkt als weiß gilt
 SCHLICHT_HELL_ANTEIL = 0.85            # so viele Bildpunkte müssen mindestens weiß sein
 SCHLICHT_SAETTIGUNG_UNTER = 0.08       # mittlere Sättigung (HSV, 0 bis 1), unter der der Umschlag als farblos gilt
+# Randlos (BF-129): manche Bücher setzen ihr Umschlagbild auf eine einfarbige Fläche, meist weiß. Der Rand fällt weg, wenn
+# alle vier Ecken dieselbe Farbe haben und das Bild darin den größten Teil der Fläche einnimmt.
+RAND_ECKEN_ABWEICHUNG = 24             # so weit (Summe der Farbkanäle) dürfen die vier Ecken voneinander abweichen
+RAND_SCHWELLE = 40                     # ab dieser Abweichung von der Randfarbe gehört ein Bildpunkt zum Bild
+RAND_REST_MINDESTENS = 0.45            # so viel der Fläche muss nach dem Zuschnitt bleiben, sonst ist es kein Rand
 
 
 def von_datei(datei: Path, format_: str = "") -> bytes | None:
@@ -61,6 +66,21 @@ def erste_seite(datei: Path) -> bytes | None:
         bild = doc[0].get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
     seite = Image.frombytes("RGB", (bild.width, bild.height), bild.samples)
     return None if leer(seite) else _jpeg(seite)
+
+
+def randlos(bild: Image.Image) -> Image.Image:
+    """Das Bild ohne einfarbigen Rand ringsum; ohne solchen Rand unverändert."""
+    rgb = bild.convert("RGB")
+    b, h = rgb.size
+    ecken = [rgb.getpixel(p) for p in ((0, 0), (b - 1, 0), (0, h - 1), (b - 1, h - 1))]
+    if max(sum(abs(x - y) for x, y in zip(e, ecken[0], strict=True)) for e in ecken) > RAND_ECKEN_ABWEICHUNG:
+        return bild
+    maske = ImageChops.difference(rgb, Image.new("RGB", rgb.size, ecken[0])).convert("L").point(lambda w: 255 if w > RAND_SCHWELLE else 0)
+    kasten = maske.getbbox()
+    if not kasten or kasten == (0, 0, b, h):
+        return bild
+    rest = (kasten[2] - kasten[0]) * (kasten[3] - kasten[1]) / (b * h)
+    return rgb.crop(kasten) if rest >= RAND_REST_MINDESTENS else bild
 
 
 def _jpeg(bild: Image.Image) -> bytes:
@@ -105,7 +125,7 @@ def _aus_epub(datei: Path) -> bytes | None:
     with zipfile.ZipFile(datei) as z:
         for daten in _genannt(z):
             if bild := taugt(daten):
-                return _jpeg(bild)
+                return _jpeg(randlos(bild))
     return None
 
 
