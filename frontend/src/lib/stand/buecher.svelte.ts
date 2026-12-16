@@ -9,11 +9,11 @@ import { filter } from "./filter.svelte";
 const JE_SEITE = 48;
 const SORT_SCHLUESSEL = "lib_sort";
 
-export type Sortierung = "titel" | "autor" | "datum" | "groesse" | "jahr" | "bewertung" | "verlag";
+export type Sortierung = "titel" | "autor" | "datum" | "groesse" | "jahr" | "bewertung" | "verlag" | "band";
 export type Richtung = "asc" | "desc";
 
 export const sortierungen: [Sortierung, string, Richtung][] = [
-  ["datum", "Zuletzt hinzugefügt", "desc"], ["titel", "Titel", "asc"], ["autor", "Autor", "asc"], ["jahr", "Jahr", "desc"], ["bewertung", "Bewertung", "desc"], ["groesse", "Dateigröße", "desc"], ["verlag", "Verlag", "asc"],
+  ["datum", "Zuletzt hinzugefügt", "desc"], ["titel", "Titel", "asc"], ["autor", "Autor", "asc"], ["jahr", "Jahr", "desc"], ["bewertung", "Bewertung", "desc"], ["groesse", "Dateigröße", "desc"], ["verlag", "Verlag", "asc"], ["band", "Reihenfolge", "asc"],
 ];
 
 const gemerkt = liesJson<{ by?: Sortierung; dir?: Richtung }>(SORT_SCHLUESSEL, {});
