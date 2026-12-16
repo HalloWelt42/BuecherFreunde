@@ -512,6 +512,21 @@ CREATE TABLE IF NOT EXISTS reihe_band (              -- was die Quelle je Band e
     quelle TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (sammlung_id, sprache, nummer)
 );
+CREATE TABLE IF NOT EXISTS reihe_wiki (              -- Wiki einer Sammlung (BF-129, sammlungspflege/wikiabgleich.py): wo die Seite je Band steht
+    sammlung_id INTEGER PRIMARY KEY REFERENCES collections(id) ON DELETE CASCADE,
+    adresse TEXT NOT NULL,                           -- Anfang jeder Seitenadresse, etwa https://wiki.example/wiki/
+    seite TEXT NOT NULL,                             -- Seitenname mit {band}, etwa Heft {band}
+    titel_feld TEXT NOT NULL DEFAULT 'Titel',        -- so heißen die Felder der Vorlage auf der Seite
+    autor_feld TEXT NOT NULL DEFAULT 'Autor',
+    geaendert_am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE TABLE IF NOT EXISTS reihe_wiki_band (         -- je Band der Stand des Abgleichs: offen, fertig, fehlt (keine Seite), fehler (mit Grund)
+    sammlung_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    nummer INTEGER NOT NULL,
+    stand TEXT NOT NULL DEFAULT 'offen',
+    grund TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (sammlung_id, nummer)
+);
 CREATE TABLE IF NOT EXISTS isbn_wahl (               -- ISBN zur Wahl aus dem Lauf "ISBN" (BF-111, isbnsuche/wahl.py), je Buch seine Kandidaten
     buch_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
     isbn TEXT NOT NULL,                              -- ISBN-13, nur Ziffern

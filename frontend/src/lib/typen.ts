@@ -590,3 +590,20 @@ export interface Einordnungsstand {
   durch_ki: number;
   offen: number;
 }
+
+/** Wiki einer Reihe (BF-129): Seite je Band mit {band}, Felder der Vorlage */
+export interface Wikieinstellung {
+  adresse: string;
+  seite: string;
+  titel_feld: string;
+  autor_feld: string;
+}
+
+export interface Wikistand {
+  einstellung: Wikieinstellung | null;
+  gesamt: number;
+  fertig: number;
+  fehlt: number;
+  fehler: number;
+  laeuft: boolean;
+}

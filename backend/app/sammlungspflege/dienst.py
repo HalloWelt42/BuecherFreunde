@@ -9,12 +9,16 @@ from __future__ import annotations
 
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.database import db
-from backend.app.sammlungspflege import regeln
+from backend.app.sammlungspflege import regeln, wikiabgleich
 from backend.app.sammlungspflege.modelle import SPALTE, Buchstand, Buchvorschlag, Pflegeansicht, Uebernommen
 
 
 class SammlungFehlt(LookupError):
     pass
+
+
+async def gibt_es(sammlung_id: int) -> bool:
+    return await db.fetch_one("SELECT 1 AS da FROM collections WHERE id = ?", (sammlung_id,)) is not None
 
 
 async def _sammlung(sammlung_id: int) -> tuple[str, list[Buchstand]]:
@@ -29,7 +33,7 @@ async def _sammlung(sammlung_id: int) -> tuple[str, list[Buchstand]]:
 
 async def vorschlaege(sammlung_id: int) -> tuple[Pflegeansicht, list[Buchvorschlag]]:
     name, buecher = await _sammlung(sammlung_id)
-    alle = regeln.vorschlaege(name, buecher)
+    alle = regeln.vorschlaege(name, buecher, await wikiabgleich.quellbaende(sammlung_id))
     return Pflegeansicht(sammlung_id=sammlung_id, name=name, buecher=len(buecher), vorschlaege=alle), alle
 
 

@@ -139,6 +139,8 @@ class Settings(BaseSettings):
     # Lücken in Sammlungen (BF-75): je Sammlung und Sprache höchstens eine Abfrage der Quellen, im Hintergrund
     luecken_takt_s: float = Field(default=600, gt=0)             # so oft sieht das Nachschlagen nach, was noch nie gefragt wurde
     luecken_abstand_s: float = Field(default=10, ge=0)           # Pause zwischen zwei Abfragen (Sammlung und Sprache)
+    reihenwiki_enabled: bool = True                              # Wiki einer Reihe als Quelle der Pflege (BF-129, quellen/reihenwiki.py)
+    reihenwiki_abstand_s: float = Field(default=5, ge=1)         # mindestens so viel Pause zwischen zwei Seiten; mehr, wenn die robots.txt es verlangt
 
     # Quellen für Angaben zu Büchern und Autoren (backend/app/quellen), jede freiwillig und ohne Schlüssel.
     # Google Books antwortet seit 2026 nur noch mit eigenem Schlüssel

@@ -11,6 +11,7 @@ from backend.app.luecken.bandnummer import lesen
 from backend.app.luecken.modelle import Ausblendgrund, Ausgeblendet, Buchband, GRUENDE, Quellband, Quellergebnis, Reihenstand, Wahl
 from backend.app.luecken.sprachen import hauptsprache, sprache_von, sprachname
 
+WIKI = "reihenwiki"                                     # Kennung der Quelle für Bände aus dem Wiki einer Reihe
 JETZT = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')"
 
 
@@ -71,8 +72,9 @@ async def nachgeschlagen(sammlung_id: int, sprache: str, quelle: str, gefragt: s
             return                                          # inzwischen gelöscht
         await _abgeschlossen(sammlung_id, sprache, quelle, gefragt, "fertig", "" if ergebnis.gesamt else "Die Quelle kennt die Reihe nicht",
                              ergebnis.gesamt, neue_zahl=True)
-        await db.execute("DELETE FROM reihe_band WHERE sammlung_id = ? AND sprache = ?", (sammlung_id, sprache))
-        await db.execute_many("""INSERT INTO reihe_band (sammlung_id, sprache, nummer, titel, autor, isbn, jahr, quelle)
+        # Was das Wiki der Reihe weiß (BF-129), bleibt: es kennt die Bände genauer als ein Katalog
+        await db.execute("DELETE FROM reihe_band WHERE sammlung_id = ? AND sprache = ? AND quelle != ?", (sammlung_id, sprache, WIKI))
+        await db.execute_many("""INSERT OR IGNORE INTO reihe_band (sammlung_id, sprache, nummer, titel, autor, isbn, jahr, quelle)
                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                               [(sammlung_id, sprache, b.nummer, b.titel, b.autor, b.isbn, b.jahr, b.quelle) for b in ergebnis.baende])
 

@@ -1,6 +1,8 @@
 """BF-129: Angaben einer Sammlung prüfen. Die Vorschläge der Regeln, fremde Bücher heraus, Übernehmen nur des Angehakten."""
 
+from backend.app.quellen import reihenwiki as reihenwiki_
 from tests.api.conftest import buch_erstellen, sammlung_erstellen
+from tests.quellen_netz import antwort
 
 
 async def _heft(test_db, sammlung: int, nr: int, titel: str, autor: str, datei: str, band: str, sprache: str = "und") -> int:
@@ -35,3 +37,50 @@ async def test_vorschlaege_und_uebernehmen(client, auth_headers, test_db):
 
 async def test_sammlung_fehlt(client, auth_headers):
     assert (await client.get("/api/collections/99999/pflege", headers=auth_headers)).status_code == 404
+
+
+async def test_wiki_der_reihe(client, auth_headers, test_db, netz):
+    from backend.app.sammlungspflege.wikiabgleich import wikiabgleich
+
+    s = await sammlung_erstellen(test_db, name="Sternenfahrer")
+    a = await _heft(test_db, s, 1, "Das Tor der tausnd Monde", "Unbekannt", "12 - Das Tor.epub", "12", "de")
+    b = await _heft(test_db, s, 2, "Ganz anderes Heft", "Unbekannt", "14 - Anders.epub", "14", "de")
+    assert (await client.post(f"/api/collections/{s}/pflege/wiki/abgleichen", headers=auth_headers)).status_code == 409   # noch kein Wiki
+    r = await client.put(f"/api/collections/{s}/pflege/wiki", headers=auth_headers, json={"adresse": "https://wiki.example/wiki/", "seite": "SF{band}"})
+    assert r.status_code == 200 and r.json()["einstellung"]["titel_feld"] == "Titel", r.text
+    assert (await client.put(f"/api/collections/{s}/pflege/wiki", headers=auth_headers, json={"adresse": "https://wiki.example/", "seite": "SF"})).status_code == 422
+
+    seiten = {"SF12": "{{Heft\n|Titel = Das Tor der tausend Monde\n|Autor = [[Erna Beispiel]]\n}}", "SF14": "{{Heft\n|Titel = Die Rückkehr\n|Autor = [[Otto Muster]]\n}}"}
+
+    def wiki(an):
+        if an.adresse.endswith("/robots.txt"):
+            return antwort("User-agent: *\nCrawl-delay: 7\n")
+        seite = an.adresse.rsplit("/", 1)[1]
+        return antwort(seiten[seite]) if seite in seiten else antwort(status=404)
+
+    netz.setze("wiki.example", wiki)
+    r = await client.post(f"/api/collections/{s}/pflege/wiki/abgleichen", headers=auth_headers)
+    assert r.status_code == 200, r.text
+    await wikiabgleich.warten()
+    stand = (await client.get(f"/api/collections/{s}/pflege/wiki", headers=auth_headers)).json()
+    assert (stand["gesamt"], stand["fertig"], stand["fehlt"]) == (3, 2, 1)                 # 12 bis 14, die 13 hat keine Seite
+    assert wikiabgleich._abstaende["https://wiki.example/wiki/"] == 7                       # die robots.txt verlangt mehr als eingestellt
+
+    v = {x["buch_id"]: x for x in (await client.get(f"/api/collections/{s}/pflege", headers=auth_headers)).json()["vorschlaege"]}
+    neu_a = {x["feld"]: (x["neu"], x["herkunft"]) for x in v[a]["aenderungen"]}
+    assert neu_a == {"titel": ("Das Tor der tausend Monde", "quelle"), "autor": ("Erna Beispiel", "quelle")}
+    assert v[b]["zweifel"] == ['Laut Wiki der Reihe heißt Band 14 "Die Rückkehr"']           # ganz anderer Titel: nur ansehen
+    assert {x["feld"]: x["neu"] for x in v[b]["aenderungen"]} == {"autor": "Otto Muster"}
+
+    assert (await client.put(f"/api/collections/{s}/pflege/wiki", headers=auth_headers, json=None)).json()["einstellung"] is None
+    assert await test_db.fetch_one("SELECT 1 AS da FROM reihe_band WHERE sammlung_id = ?", (s,)) is None
+    await wikiabgleich.stoppen()
+
+
+async def test_band_folgt_der_weiterleitung(netz, test_db):
+    seiten = {"/wiki/Quelle:SF12": "#WEITERLEITUNG [[Das Tor der tausend Monde]]", "/wiki/Das_Tor_der_tausend_Monde": "{{Heft\n|Titel = Das Tor der tausend Monde\n|Autor = [[Erna Beispiel]]\n}}"}
+    netz.setze("wiki.example", lambda a: antwort(seiten[a.adresse.split("wiki.example")[1]]) if a.adresse.split("wiki.example")[1] in seiten else antwort(status=404))
+    a = await reihenwiki_.band("https://wiki.example/wiki/", "Quelle:SF{band}", 12, "Titel", "Autor", 5)
+    assert a is not None and a.seite == "Das Tor der tausend Monde" and a.titel == "Das Tor der tausend Monde"
+    assert all(dict(x.felder) == {"action": "raw"} for x in netz.anfragen)
+    assert await reihenwiki_.band("https://wiki.example/wiki/", "Quelle:SF{band}", 13, "Titel", "Autor", 5) is None

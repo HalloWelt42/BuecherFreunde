@@ -6,11 +6,14 @@ und dem, was die ganze Sammlung zeigt.
 - Nicht dazu gehört ein Buch ohne jede Nummer und ohne Band, und eins, dessen Nummer nur im Dateinamen steht und dessen Autor sonst kein
   Buch der Sammlung geschrieben hat: so kommen fremde Bücher mit einer Jahreszahl vorn im Dateinamen in eine Reihe.
 - Falsch gelesenes UTF-8 in Titel und Autor wird repariert; schon verlorene Zeichen sind ein Zweifel.
-- Zwei Bücher mit demselben Band sind ein Zweifel, den der Nutzer selbst ansieht."""
+- Zwei Bücher mit demselben Band sind ein Zweifel, den der Nutzer selbst ansieht.
+- Kennt eine Quelle den Band (das Wiki der Reihe, sammlungspflege/wikiabgleich.py), gilt ihr Autor, und ihr Titel gilt, wenn er
+  dem des Buchs ähnelt (Schreibweise); ein ganz anderer Titel ist ein Zweifel: vielleicht steckt ein anderes Heft in der Datei."""
 
 from __future__ import annotations
 
 from collections import Counter
+from difflib import SequenceMatcher
 
 from backend.app.luecken.sprachen import hauptsprache
 from backend.app.quellen.sprache import kuerzel
@@ -25,8 +28,17 @@ def _schluessel(autor: str) -> set[str]:
     return {autor_schluessel(n) for n in zerlegen(reihenangaben.autor_einheitlich(autor))}
 
 
-def vorschlaege(reihe: str, buecher: list[Buchstand]) -> list[Buchvorschlag]:
-    """Je Buch die Änderungen der Regeln; Bücher ohne Änderung und ohne Zweifel fehlen."""
+SCHREIBWEISE_AB = 0.6               # so ähnlich muss der Titel der Quelle dem des Buchs sein, damit er ihn ersetzt
+QUELLE = "laut Wiki der Reihe"
+
+
+def _aehnlich(a: str, b: str) -> float:
+    return SequenceMatcher(None, a.casefold(), b.casefold()).ratio()
+
+
+def vorschlaege(reihe: str, buecher: list[Buchstand], quelle: dict[int, tuple[str, str]] | None = None) -> list[Buchvorschlag]:
+    """Je Buch die Änderungen der Regeln und der Quelle (Nummer -> Titel, Autor); Bücher ohne Änderung und ohne Zweifel fehlen."""
+    quelle = quelle or {}
     gelesen = {b.id: reihenangaben.lesen(b.titel, b.autor, b.dateiname, reihe) for b in buecher}
     haupt = hauptsprache(b.sprache for b in buecher)
     sicher = [b for b in buecher if gelesen[b.id].quelle == "titel"]           # die Nummer steht im Titel: gehört dazu
@@ -48,13 +60,23 @@ def vorschlaege(reihe: str, buecher: list[Buchstand]) -> list[Buchvorschlag]:
         wo = "im Titel" if e.quelle == "titel" else "im Dateinamen"
         titel = zeichen_reparieren(e.titel or b.titel)
         titelgrund = " und ".join(g for g, ja in (("ohne Reihe und Nummer", (e.titel or b.titel) != b.titel), ("Zeichen repariert", titel != (e.titel or b.titel))) if ja)
-        neu = {"band": (e.band, f"Nummer {wo}"), "titel": (titel, titelgrund),
-               "autor": (reihenangaben.autor_einheitlich(zeichen_reparieren(b.autor), e.titel), "einheitlich geschrieben"),
-               "sprache": (kuerzel(b.sprache) or haupt, "Hauptsprache der Sammlung")}
-        alt = {"band": b.band, "titel": b.titel, "autor": b.autor, "sprache": b.sprache}
-        aenderungen = [Aenderung(feld=f, alt=alt[f], neu=wert, herkunft="regel", grund=grund)
-                       for f, (wert, grund) in neu.items() if (wert or f == "autor") and wert != alt[f]]       # ein Platzhalter als Autor wird leer
+        neu = {"band": (e.band, f"Nummer {wo}", "regel"), "titel": (titel, titelgrund, "regel"),
+               "autor": (reihenangaben.autor_einheitlich(zeichen_reparieren(b.autor), e.titel), "einheitlich geschrieben", "regel"),
+               "sprache": (kuerzel(b.sprache) or haupt, "Hauptsprache der Sammlung", "regel")}
         zweifel = [e.zweifel] if e.zweifel else []
+        nummer = e.band or b.band
+        if nummer.isdigit() and int(nummer) in quelle:
+            q_titel, q_autor = quelle[int(nummer)]
+            if q_autor:
+                neu["autor"] = (reihenangaben.autor_einheitlich(q_autor), QUELLE, "quelle")
+            if q_titel and q_titel != titel:
+                if _aehnlich(q_titel, titel) >= SCHREIBWEISE_AB:
+                    neu["titel"] = (q_titel, f"Schreibweise {QUELLE}", "quelle")
+                else:
+                    zweifel.append(f'Laut Wiki der Reihe heißt Band {nummer} "{q_titel}"')
+        alt = {"band": b.band, "titel": b.titel, "autor": b.autor, "sprache": b.sprache}
+        aenderungen = [Aenderung(feld=f, alt=alt[f], neu=wert, herkunft=herkunft, grund=grund)
+                       for f, (wert, grund, herkunft) in neu.items() if (wert or f == "autor") and wert != alt[f]]   # ein Platzhalter als Autor wird leer
         if VERLOREN in b.titel + b.autor:
             zweifel.append("Im Titel oder Autor fehlen Zeichen, die schon beim Lesen der Datei verloren gingen")
         if not e.band:
