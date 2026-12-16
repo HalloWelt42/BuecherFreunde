@@ -522,7 +522,8 @@ CREATE TABLE IF NOT EXISTS reihe_wiki (              -- Wiki einer Sammlung (BF-
 );
 CREATE TABLE IF NOT EXISTS angaben_geglaettet (     -- welche Bücher die Regeln zum Glätten schon gesehen haben (BF-130, angabenpflege/)
     buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
-    gruende TEXT NOT NULL DEFAULT ''                 -- was sich geändert hat, leer: nichts
+    gruende TEXT NOT NULL DEFAULT '',                -- was sich geändert hat, leer: nichts
+    regelstand INTEGER NOT NULL DEFAULT 1            -- mit welchem Stand der Regeln (regeln.REGELSTAND)
 );
 CREATE TABLE IF NOT EXISTS pflege_ki_titel (         -- Titel, wie die KI sie glätten würde (BF-129, sammlungspflege/kititel.py); ändert kein Buch
     buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
@@ -618,6 +619,7 @@ NEUBAU_SPALTEN: tuple[tuple[str, str, str], ...] = (
     ("collections", "hefte_je_jahr", "INTEGER DEFAULT NULL"),      # Erscheinungsfolge einer Zeitschrift; leer: keine Lücken
     ("collections", "ab_jahr", "INTEGER DEFAULT NULL"),
     ("collections", "bis_jahr", "INTEGER DEFAULT NULL"),           # leer: erscheint bis heute
+    ("angaben_geglaettet", "regelstand", "INTEGER NOT NULL DEFAULT 1"),  # Stand der Regeln zum Glätten (BF-130)
     ("books", "ausgabe_jahr", "INTEGER DEFAULT NULL"),             # Jahrgang eines Hefts einer Zeitschrift
     ("books", "ausgabe_nr", "INTEGER DEFAULT NULL"),               # Nummer im Jahrgang; leer bei einem Sonderheft ohne Nummer
     ("books", "sonderheft", "INTEGER NOT NULL DEFAULT 0"),         # 1: neben der Folge, zählt nie als Lücke

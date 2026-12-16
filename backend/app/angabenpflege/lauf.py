@@ -9,7 +9,7 @@ import asyncio
 import logging
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import glaetten
+from backend.app.angabenpflege.regeln import REGELSTAND, glaetten
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.database import db
 from backend.app.einrichtung.auftrag import Auftrag
@@ -19,6 +19,7 @@ from backend.app.services.storage import load_fulltext
 
 logger = logging.getLogger("buecherfreunde.angabenpflege")
 JE_STUECK = 40                       # so viele Bücher je Schritt
+UNGESEHEN = "NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id AND g.regelstand >= ?)"
 BEKANNT_AB = 2                       # ein Autorenname gilt als bekannt, wenn so viele Bücher ihn tragen
 
 
@@ -45,7 +46,7 @@ class Glaetten(Auftrag):
         return 0
 
     async def _offen(self) -> int:
-        return (await db.fetch_one("SELECT COUNT(*) AS n FROM books b WHERE NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id)"))["n"]
+        return (await db.fetch_one(f"SELECT COUNT(*) AS n FROM books b WHERE {UNGESEHEN}", (REGELSTAND,)))["n"]
 
     async def zaehlen(self) -> tuple[int, int, list[Teil]]:
         gesamt = (await db.fetch_one("SELECT COUNT(*) AS n FROM books"))["n"]
@@ -67,7 +68,7 @@ class Glaetten(Auftrag):
 
     async def naechstes(self) -> bool:
         zeilen = await db.fetch_all("""SELECT id, hash, title, author, manuell_bearbeitet FROM books b
-                                       WHERE NOT EXISTS (SELECT 1 FROM angaben_geglaettet g WHERE g.buch_id = b.id) ORDER BY id LIMIT ?""", (JE_STUECK,))
+                                       WHERE {UNGESEHEN} ORDER BY id LIMIT ?""".format(UNGESEHEN=UNGESEHEN), (REGELSTAND, JE_STUECK))
         if not zeilen:
             return False
         if self._bekannte is None:
@@ -82,7 +83,9 @@ class Glaetten(Auftrag):
                     if g.autor != (z["author"] or ""):
                         await autoren_verknuepfen(z["id"], g.autor)
                     gruende = ", ".join(g.gruende)
-            await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende) VALUES (?, ?)", (z["id"], gruende))
+            alt = await db.fetch_one("SELECT gruende FROM angaben_geglaettet WHERE buch_id = ?", (z["id"],))
+            gruende = ", ".join(dict.fromkeys(g for g in ((alt["gruende"] if alt else "") + ", " + gruende).split(", ") if g))
+            await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende, regelstand) VALUES (?, ?, ?)", (z["id"], gruende, REGELSTAND))
         await db.commit()
         return True
 

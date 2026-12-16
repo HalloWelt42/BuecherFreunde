@@ -22,6 +22,7 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
+REGELSTAND = 2                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -88,7 +89,7 @@ def vertauscht(titel: str, autor: str, bekannte: set[str]) -> bool:
     """Steht ein bekannter Autor als Titel und der Autor ist keiner: Titel und Autor sind vertauscht."""
     def bekannt(name: str) -> bool:
         w = normiert(name).split()
-        return bool(w) and (" ".join(w) in bekannte or " ".join(reversed(w)) in bekannte)
+        return bool(w) and (" ".join(w) in bekannte or " ".join(reversed(w)) in bekannte or normiert(autor_glatt(name)) in bekannte)
     return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
 
 

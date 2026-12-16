@@ -27,6 +27,8 @@ def test_autor():
 def test_vertauscht():
     g = glaetten("Muster Erika", "Goldgrube", bekannte={"erika muster"})
     assert (g.titel, g.autor) == ("Goldgrube", "Muster Erika")
+    g = glaetten("Probe, Hans de", "Silberfund", bekannte={"hans de probe"})
+    assert (g.titel, g.autor) == ("Silberfund", "Hans de Probe")
     g = glaetten("Goldgrube", "Erika Muster", bekannte={"erika muster"})
     assert (g.titel, g.autor) == ("Goldgrube", "Erika Muster")
 
