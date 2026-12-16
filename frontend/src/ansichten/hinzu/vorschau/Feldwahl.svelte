@@ -17,7 +17,7 @@
   import Knopf from "../../../lib/teile/Knopf.svelte";
   import Symbol from "../../../lib/teile/Symbol.svelte";
 
-  let { feld, zeilen, onwahl, onschliessen }: { feld: Feld; zeilen: readonly Vorschauzeile[]; onwahl: (felder: Felderaenderung) => void; onschliessen: () => void } = $props();
+  let { feld, zeilen, onwahl, onneu, onschliessen }: { feld: Feld; zeilen: readonly Vorschauzeile[]; onwahl: (felder: Felderaenderung) => void; onneu: () => void; onschliessen: () => void } = $props();
 
   const BUCHFORMAT = /\.(pdf|epub|mobi|txt|md)$/i;
   let titel = $derived(`${FELDER.find(([f]) => f === feld)?.[1] ?? ""} für ${zeilen.length}`);
@@ -54,6 +54,7 @@
   <div class="feldliste">
     <button type="button" class="punkt" onclick={() => onwahl({ sammlung: null })}><Symbol name="xmark" /><span class="name">Keine Sammlung</span></button>
     {#each sammlungen as s (s.id)}<button type="button" class="punkt" onclick={() => onwahl({ sammlung: s.id })}><span class="farbe" style:background={s.color || "var(--tinte-3)"}></span><span class="name">{s.name}</span></button>{/each}
+    <button type="button" class="punkt" onclick={onneu}><Symbol name="plus" /><span class="name">Neue Sammlung</span></button>
   </div>
 {:else if feld === "sprache"}
   <div class="feldliste">

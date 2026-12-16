@@ -14,6 +14,7 @@
   import Menue from "../../../lib/teile/Menue.svelte";
   import Symbol from "../../../lib/teile/Symbol.svelte";
   import Zustand from "../../../lib/teile/Zustand.svelte";
+  import Sammlungsformular from "../../einstellungen/Sammlungsformular.svelte";
   import Dateifenster from "./Dateifenster.svelte";
   import Feldwahl, { FELDER, type Feld } from "./Feldwahl.svelte";
   import Legende from "./Legende.svelte";
@@ -48,6 +49,8 @@
   let anker = $state<HTMLElement | null>(null);
   const knoepfe: Record<Feld | "telefon", HTMLElement | null> = $state({ art: null, kategorie: null, sammlung: null, sprache: null, doppel: null, telefon: null });
   let einzeln = $state<Vorschauzeile | null>(null);
+  /** "Neue Sammlung" im Menü (BF-128): das Menü schließt, das Formular legt an und setzt sie für die Angehakten */
+  let neueSammlung = $state(false);
   let materialFuer = $state<{ zeile: Vorschauzeile; anker: HTMLElement } | null>(null);
 
   function oeffne(f: Feld | "wahl", knopf: HTMLElement | null | undefined) {
@@ -156,7 +159,7 @@
         {#each FELDER as [f, text, symbol] (f)}<button type="button" class="punkt" disabled={f === "kategorie" && !mitKatalog} onclick={() => (feld = f)}><Symbol name={symbol} /><span class="name">{text}</span></button>{/each}
       </div>
     {:else}
-      <Feldwahl {feld} zeilen={stand.auswahl} onwahl={(f) => void setze(f)} onschliessen={() => (feld = "")} />
+      <Feldwahl {feld} zeilen={stand.auswahl} onwahl={(f) => void setze(f)} onneu={() => { feld = ""; neueSammlung = true; }} onschliessen={() => (feld = "")} />
     {/if}
   </Menue>
 {/if}
@@ -168,6 +171,10 @@
       {#each stand.werke as w (w.id)}<button type="button" class="punkt" onclick={() => void alsMaterial(w)}><Symbol name="book" /><span class="name">{w.gelesen?.titel || w.name}</span></button>{/each}
     </div>
   </Menue>
+{/if}
+
+{#if neueSammlung}
+  <Sammlungsformular sammlung={null} onangelegt={(s) => void setze({ sammlung: s.id })} onschliessen={() => (neueSammlung = false)} />
 {/if}
 
 {#if einzeln}

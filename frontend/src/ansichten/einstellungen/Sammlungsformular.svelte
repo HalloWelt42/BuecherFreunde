@@ -11,7 +11,8 @@
   import type { Sammlung } from "../../lib/typen";
   import { untrack } from "svelte";
 
-  let { sammlung, onschliessen }: { sammlung: Sammlung | null; onschliessen: () => void } = $props();
+  // onangelegt: wer eine neue Sammlung gleich weiter braucht (Vorschau beim Hinzufügen, BF-128), bekommt sie zurück
+  let { sammlung, onschliessen, onangelegt }: { sammlung: Sammlung | null; onschliessen: () => void; onangelegt?: (neu: Sammlung) => void } = $props();
 
   let angaben = $state(untrack(() => ({ name: sammlung?.name ?? "", description: sammlung?.description ?? "", color: sammlung?.color || "#1f9a82" })));
   let laeuft = $state(false);
@@ -27,7 +28,7 @@
       const luecken = lueckenteil?.aenderung() ?? null;
       const daten = { ...angaben, name: angaben.name.trim() };
       if (sammlung) await aktualisiereSammlung(sammlung.id, daten);
-      else await erstelleSammlung(daten);
+      else onangelegt?.(await erstelleSammlung(daten));
       if (sammlung && luecken) await aendereLuecken(sammlung.id, luecken);
       bestand.geaendert();
       melde.gut(sammlung ? "Sammlung geändert" : "Sammlung angelegt");
