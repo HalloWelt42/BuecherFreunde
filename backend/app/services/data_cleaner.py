@@ -150,6 +150,34 @@ def bereinige_tags(roh_liste: list[str]) -> list[str]:
     return sorted(ergebnis)
 
 
+# Falsch gelesenes UTF-8 (BF-129): "GÃŒnstlinge" ist "Günstlinge", als ISO-8859-15 gelesen; "fÃ¼r" ist "für" aus Windows-1252
+FALSCH_GELESEN = ("cp1252", "iso-8859-15", "latin-1")
+_VERDAECHTIG = re.compile(r"[\u00c2-\u00c5\u00e2][^\x00-\x7f]")
+_PLAUSIBEL = set("äöüÄÖÜßéèêëáàâçñóòôíìîïúùûœæ")
+VERLOREN = "\ufffd"                       # ein Zeichen, das schon beim Lesen verloren ging; nicht zu retten
+
+
+def _wort_reparieren(wort: str) -> str:
+    beste, wert = wort, -1.0
+    for kodierung in FALSCH_GELESEN:
+        try:
+            kandidat = wort.encode(kodierung).decode("utf-8")
+        except UnicodeError:
+            continue
+        punkte = sum(z in _PLAUSIBEL for z in kandidat) - sum(unicodedata.category(z)[0] == "C" for z in kandidat)
+        if kandidat != wort and punkte > wert:
+            beste, wert = kandidat, punkte
+    return beste
+
+
+def zeichen_reparieren(text: str) -> str:
+    """Repariert Wörter, die als UTF-8 geschrieben und mit einer westlichen Kodierung gelesen wurden; der Rest bleibt, wie er ist.
+    Je Wort, damit richtige Umlaute daneben nicht stören."""
+    if not text or not _VERDAECHTIG.search(text):
+        return text
+    return re.sub(r"\S+", lambda m: _wort_reparieren(m[0]) if _VERDAECHTIG.search(m[0]) else m[0], text)
+
+
 def bereinige_text(text: str, max_laenge: int = 0) -> str:
     """Bereinigt einen Textstring (Titel, Autor, Beschreibung etc.).
 
@@ -160,8 +188,9 @@ def bereinige_text(text: str, max_laenge: int = 0) -> str:
     if not text or not isinstance(text, str):
         return ""
 
-    # Umlaute als ein Zeichen; manche Quellen liefern Buchstabe und Punkte getrennt
-    text = unicodedata.normalize("NFC", text)
+    # Umlaute als ein Zeichen; manche Quellen liefern Buchstabe und Punkte getrennt. Falsch gelesenes UTF-8 zuerst, solange die
+    # Steuerzeichen darin noch stehen ("Ã\x9f" ist "ß")
+    text = unicodedata.normalize("NFC", zeichen_reparieren(text))
 
     # Steuerzeichen entfernen (außer Newlines in Beschreibungen)
     text = "".join(

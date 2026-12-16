@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend.app.core.arbeitsprozess import Abgestuerzt, Arbeitsprozess, ZuLange, grenze_mb
+from backend.app.services.data_cleaner import zeichen_reparieren
 
 ZEITGRENZE_S = 30 * 60
 _prozess = Arbeitsprozess(aufgaben_je_prozess=20)
@@ -34,13 +35,20 @@ class Ergebnis:
         return not self.grund
 
 
+def _repariert(e: Ergebnis) -> Ergebnis:
+    """Angaben aus Dateien, die UTF-8 falsch gelesen haben, gleich richtig (BF-129): "GÃŒnstlinge" wird "Günstlinge"."""
+    for feld in ("title", "author", "publisher", "description"):
+        setattr(e, feld, zeichen_reparieren(getattr(e, feld) or ""))
+    return e
+
+
 def _lesen(pfad: str) -> Ergebnis:
     from backend.app.services import deckblatt
     from backend.app.services.processor import process_book
 
     datei = Path(pfad)
     r = process_book(datei)
-    e = Ergebnis(**{k: getattr(r, k) for k in ("title", "author", "isbn", "publisher", "year", "language", "description", "page_count", "fulltext")})
+    e = _repariert(Ergebnis(**{k: getattr(r, k) for k in ("title", "author", "isbn", "publisher", "year", "language", "description", "page_count", "fulltext")}))
     inhalt = bool(e.fulltext.strip() or e.page_count)
     if not inhalt:
         e.grund = "Die Datei lässt sich nicht lesen" + (f" ({r.error})" if r.error else "")
@@ -65,7 +73,7 @@ def _nur_angaben(pfad: str) -> Ergebnis:
     from backend.app.services.processor import process_book
 
     r = process_book(Path(pfad))
-    e = Ergebnis(**{k: getattr(r, k) for k in ("title", "author", "isbn", "publisher", "year", "language", "description", "page_count")})
+    e = _repariert(Ergebnis(**{k: getattr(r, k) for k in ("title", "author", "isbn", "publisher", "year", "language", "description", "page_count")}))
     if not (r.fulltext.strip() or r.page_count or r.title):
         e.grund = "Die Datei lässt sich nicht lesen" + (f" ({r.error})" if r.error else "")
     return e

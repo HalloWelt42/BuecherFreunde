@@ -5,6 +5,7 @@ und dem, was die ganze Sammlung zeigt.
 - Ohne Sprache bekommt ein Buch die Hauptsprache der Sammlung.
 - Nicht dazu gehört ein Buch ohne jede Nummer und ohne Band, und eins, dessen Nummer nur im Dateinamen steht und dessen Autor sonst kein
   Buch der Sammlung geschrieben hat: so kommen fremde Bücher mit einer Jahreszahl vorn im Dateinamen in eine Reihe.
+- Falsch gelesenes UTF-8 in Titel und Autor wird repariert; schon verlorene Zeichen sind ein Zweifel.
 - Zwei Bücher mit demselben Band sind ein Zweifel, den der Nutzer selbst ansieht."""
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from backend.app.quellen.sprache import kuerzel
 from backend.app.sammlungspflege.modelle import Aenderung, Buchstand, Buchvorschlag
 from backend.app.services import reihenangaben
 from backend.app.services.autorennamen import zerlegen
+from backend.app.services.data_cleaner import VERLOREN, zeichen_reparieren
 from backend.app.services.sammlungsfinder import autor_schluessel
 
 
@@ -44,13 +46,17 @@ def vorschlaege(reihe: str, buecher: list[Buchstand]) -> list[Buchvorschlag]:
             continue
         e = gelesen[b.id]
         wo = "im Titel" if e.quelle == "titel" else "im Dateinamen"
-        neu = {"band": (e.band, f"Nummer {wo}"), "titel": (e.titel or b.titel, "ohne Reihe und Nummer"),
-               "autor": (reihenangaben.autor_einheitlich(b.autor, e.titel), "einheitlich geschrieben"),
+        titel = zeichen_reparieren(e.titel or b.titel)
+        titelgrund = " und ".join(g for g, ja in (("ohne Reihe und Nummer", (e.titel or b.titel) != b.titel), ("Zeichen repariert", titel != (e.titel or b.titel))) if ja)
+        neu = {"band": (e.band, f"Nummer {wo}"), "titel": (titel, titelgrund),
+               "autor": (reihenangaben.autor_einheitlich(zeichen_reparieren(b.autor), e.titel), "einheitlich geschrieben"),
                "sprache": (kuerzel(b.sprache) or haupt, "Hauptsprache der Sammlung")}
         alt = {"band": b.band, "titel": b.titel, "autor": b.autor, "sprache": b.sprache}
         aenderungen = [Aenderung(feld=f, alt=alt[f], neu=wert, herkunft="regel", grund=grund)
                        for f, (wert, grund) in neu.items() if (wert or f == "autor") and wert != alt[f]]       # ein Platzhalter als Autor wird leer
         zweifel = [e.zweifel] if e.zweifel else []
+        if VERLOREN in b.titel + b.autor:
+            zweifel.append("Im Titel oder Autor fehlen Zeichen, die schon beim Lesen der Datei verloren gingen")
         if not e.band:
             zweifel.append(f"Weder Titel noch Dateiname nennen eine Nummer, der Band {b.band} stammt von woanders")
         if belegt[e.band] > 1:
