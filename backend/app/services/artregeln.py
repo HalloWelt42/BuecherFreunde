@@ -10,6 +10,8 @@ Begründung. Was keine Regel sicher sagt, bestimmt danach die lokale KI (service
    Endungen .docx, .pptx, .xlsx), oder ein Wort, das ein Schriftstück verrät (Rechnung, Beleg, Datenblatt, datasheet, Folien,
    slides, lecture), jeweils am Wortanfang, Groß und klein gleich.
 4. Dokument: höchstens `EINORDNEN_DOKUMENT_BIS_SEITEN` (4) Seiten und keine ISBN.
+Ein EPUB ist nie ein Dokument (BF-153, Wunsch des Nutzers): für es gelten 3. und 4. nicht, seine "Seiten" sind Kapitel, und
+was die KI dazu "Dokument" nennt, ist ein Buch (services/einordnung.py).
 
 Eine Art, die der Nutzer gesetzt hat, fasst keine Regel an; das entscheidet, wer die Regeln anwendet."""
 
@@ -72,6 +74,10 @@ def _im_namen(muster: re.Pattern[str], w: Werk) -> tuple[re.Match[str], str] | N
     return None
 
 
+def nie_dokument(w: Werk) -> bool:
+    return (w.file_format or "").lower() == "epub"
+
+
 def urteil(w: Werk) -> Regelurteil | None:
     """Die Art nach den festen Regeln, oder None, wenn keine sicher ist."""
     if w.hat_isbn:
@@ -81,6 +87,8 @@ def urteil(w: Werk) -> Regelurteil | None:
     if gefunden := _im_namen(ANLEITUNG, w):
         t, wo = gefunden
         return Regelurteil(typ="anleitung", grund=f"\"{t.group(1)}\" im {wo}, keine ISBN")
+    if nie_dokument(w):
+        return None
     if t := PROGRAMM.search(w.title or ""):
         return Regelurteil(typ="dokument", grund=f"Der Titel stammt aus {PROGRAMME[t.group(1).lower()]}")
     if gefunden := _im_namen(ENDUNG, w):

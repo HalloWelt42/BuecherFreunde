@@ -225,3 +225,15 @@ async def test_zaehler_und_buecherliste_nach_art(client, test_db):
     assert [(e["art"], e.get("sammlung", {}).get("anzahl")) for e in r["eintraege"]] == [("sammlung", 2), ("buch", None)]
     assert (r["gesamt"], r["gesamt_eintraege"]) == (3, 2)
     assert (await client.get("/api/books", params={"art": "dokument"})).status_code == 422
+
+
+async def test_epubs_als_dokument_werden_wieder_offen(test_db, orte, monkeypatch):
+    """BF-153: ein EPUB ist nie ein Dokument; was Regel oder KI früher so nannten, ist wieder offen, von Hand bleibt."""
+    monkeypatch.setattr(settings, "leitstelle_adresse", "")
+    monkeypatch.setattr(settings, "einordnen_an", True)
+    regel = await werk(test_db, "e1", "Kurzer Roman", page_count=2, file_format="epub", typ="dokument", einordnung="regel", einordnung_grund="2 Seiten")
+    hand = await werk(test_db, "e2", "Gesetzestext", file_format="epub", typ="dokument", einordnung="hand")
+    pdf = await werk(test_db, "e3", "Merkzettel", page_count=2, file_format="pdf", typ="dokument", einordnung="regel")
+    await einordner.runde()
+    assert await zeile(test_db, regel) == ("", "", "", "")
+    assert (await zeile(test_db, hand))[0] == "dokument" and (await zeile(test_db, pdf))[0] == "dokument"

@@ -43,6 +43,7 @@ logger = logging.getLogger("buecherfreunde.einordnung")
 AUSZUG_ZEICHEN = 300                       # so viel vom Anfang des Volltexts bekommt die KI je Werk
 TOKEN_JE_WERK = 30
 BUCH = "buch"                              # die Art, die in books.typ leer heißt
+DOKUMENT = "dokument"
 ARTEN = (BUCH, *(t["id"] for t in TYPEN))
 GATTUNG_IDS = tuple(g["id"] for g in GATTUNGEN)
 SPALTEN = "id, hash, title, author, publisher, year, isbn, file_format, file_name, page_count, umschlag_schlicht"
@@ -111,7 +112,10 @@ def vorschlaege_aus(roh: object, werke: Sequence[Werk]) -> dict[int, Vorschlag]:
             gattung = e.get("gattung") if e.get("gattung") in GATTUNG_IDS else ""
         else:
             gattung = None
-        aus[w.id] = Vorschlag(typ="" if e["art"] == BUCH else e["art"], gattung=gattung)
+        art = BUCH if e["art"] == DOKUMENT and artregeln.nie_dokument(w) else e["art"]      # ein EPUB ist nie ein Dokument (BF-153)
+        if art != e["art"]:
+            gattung = "" if w.gattung_gefragt else None
+        aus[w.id] = Vorschlag(typ="" if art == BUCH else art, gattung=gattung)
     return aus
 
 
@@ -201,6 +205,7 @@ class Einordner:
         marke = LAUFENDE_ARBEIT.set(f"bf-einordnen-{uuid.uuid4().hex[:12]}")
         self.laeuft, self.grund = True, ""
         try:
+            await self.epubs_zurueck()
             eingeordnet = await self.nach_regeln()
             if self.ki.bereit:
                 eingeordnet += await self._mit_ki()
@@ -213,6 +218,17 @@ class Einordner:
     async def _offene(nach: int, anzahl: int, wo: str = OFFEN) -> list[Werk]:
         zeilen = await db.fetch_all(f"SELECT {SPALTEN} FROM books WHERE {wo} AND id > ? ORDER BY id LIMIT ?", (nach, anzahl))
         return [Werk(**z) for z in zeilen]
+
+    @staticmethod
+    async def epubs_zurueck() -> int:
+        """EPUBs, die Regel oder KI früher als Dokument eingeordnet haben, sind wieder offen (BF-153: ein EPUB ist nie ein
+        Dokument); von Hand gesetzte bleiben. Nach dem ersten Mal trifft es keins mehr."""
+        c = await db.execute(f"""UPDATE books SET typ = '', einordnung = '', einordnung_grund = '' WHERE lower(file_format) = 'epub'
+                                 AND typ = '{DOKUMENT}' AND einordnung IN ('regel', 'ki')""")
+        await db.commit()
+        if c.rowcount:
+            logger.info("%d EPUBs sind wieder offen, keins ist ein Dokument", c.rowcount)
+        return c.rowcount
 
     async def nach_regeln(self) -> int:
         """Die festen Regeln über alle offenen Werke, in Teilen; gibt zurück, wie viele sie eingeordnet haben."""

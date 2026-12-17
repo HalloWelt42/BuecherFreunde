@@ -57,3 +57,16 @@ def test_keine_regel_sicher():
     assert art(werk("Nebel über der Marsch", page_count=180)) is None
     assert art(werk("Die Vorrechnungen", page_count=0)) is None                             # nicht am Wortanfang, Seiten unbekannt
     assert art(werk("Unbelegte Gerüchte")) is None
+
+
+def test_ein_epub_ist_nie_ein_dokument():
+    """BF-153: wenige "Seiten" oder ein Wort wie Folien machen ein EPUB nicht zum Dokument; das entscheidet die KI."""
+    assert art(werk(page_count=2, file_format="epub")) is None
+    assert art(werk("Folien zum Garten", file_format="EPUB")) is None
+    assert art(werk(page_count=2, file_format="pdf")) == ("dokument", "2 Seiten und keine ISBN")
+
+
+def test_ki_nennt_ein_epub_nie_dokument():
+    from backend.app.services.einordnung import vorschlaege_aus
+    w = werk(file_format="epub")
+    assert vorschlaege_aus({"werke": [{"nummer": 1, "art": "dokument", "gattung": ""}]}, [w])[1].typ == ""

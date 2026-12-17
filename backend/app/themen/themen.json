@@ -1,0 +1,19 @@
+{
+  "kategorie": "Computertechnik",
+  "arten": ["dokument", "anleitung", "broschuere", "katalog"],
+  "keins": "Kein Computer-Fachtext: Roman, Erzählung, Fanfiction, Gesetz, Vertrag, Formular, Rechnung, Schulmaterial, Rezept, Ratgeber, Privates",
+  "themen": [
+    {"schluessel": "prozessoren", "name": "Prozessoren und Rechnerarchitektur", "beschreibung": "CPU, Befehlssätze, Assembler, Caches, Speicherhierarchie, Datenblätter und Handbücher von Prozessoren und Chips"},
+    {"schluessel": "grafik", "name": "Grafik und GPU", "beschreibung": "Grafikkarten, GPU-Programmierung, CUDA, Rendering, Shader, Bild- und Videoverarbeitung"},
+    {"schluessel": "elektronik", "name": "Elektronik", "beschreibung": "Schaltungen, Bauteile, Mikrocontroller, Platinen, Messtechnik, Datenblätter von Bauteilen"},
+    {"schluessel": "systeme", "name": "Betriebssysteme und Interna", "beschreibung": "Kernel, Treiber, Speicherverwaltung, Threads, Synchronisation, Laufzeitsysteme, Speicherbereinigung, Windows und Linux intern, Dateiformate"},
+    {"schluessel": "sprachen", "name": "Compiler und Programmiersprachen", "beschreibung": "Compilerbau, Sprachentwurf, Typsysteme, Lambda-Kalkül, Programmierhandbücher und Sprachreferenzen"},
+    {"schluessel": "algorithmen", "name": "Algorithmen und Datenstrukturen", "beschreibung": "Algorithmen, Komplexität, Graphen, Zufallszahlen, Kompression, Suchen und Sortieren, Datenstrukturen"},
+    {"schluessel": "datenbanken", "name": "Datenbanken", "beschreibung": "Datenbanksysteme, Anfragen, Indizes, Transaktionen, Joins, Speicherformate"},
+    {"schluessel": "netzwerke", "name": "Netzwerke", "beschreibung": "Protokolle, Netzwerktechnik, Internet, verteilte Systeme, Netzwerkkarten"},
+    {"schluessel": "sicherheit", "name": "Sicherheit", "beschreibung": "IT-Sicherheit, Angriffe, Schwachstellen, Kryptografie, Schutzmechanismen"},
+    {"schluessel": "ki", "name": "KI und maschinelles Lernen", "beschreibung": "Neuronale Netze, Sprachmodelle, Lernverfahren, Training, Statistik für Lernen"},
+    {"schluessel": "parallel", "name": "Parallelität und Hochleistungsrechnen", "beschreibung": "Nebenläufigkeit, SIMD, OpenMP, MPI, Cluster, Leistungsmessung und Optimierung"},
+    {"schluessel": "software", "name": "Softwaretechnik", "beschreibung": "Entwurf, Architektur, Werkzeuge, Programmierpraxis, Tests, Versionsverwaltung"}
+  ]
+}
