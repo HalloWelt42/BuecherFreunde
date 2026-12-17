@@ -8,7 +8,7 @@
   import type { Beleg, Buchfrage } from "../../lib/typen";
   import { stuecke } from "./antworttext";
 
-  let { buch, frage, offen = $bindable(false), onloeschen, onneu }: { buch: number; frage: Buchfrage; offen?: boolean; onloeschen: () => void; onneu: () => void } = $props();
+  let { buch, frage, offen, onumschalten, onloeschen, onneu }: { buch: number; frage: Buchfrage; offen: boolean; onumschalten: () => void; onloeschen: () => void; onneu: () => void } = $props();
 
   const sprung = (b: Beleg) => leseAdresse(buch, { page: b.seite ?? undefined, stelle: b.auszug.slice(0, 80) });
   const ort = (b: Beleg) => (b.gedruckt ? `Seite ${b.gedruckt}` : b.seite ? `Seite ${zahl(b.seite)}` : "Öffnen");
@@ -16,7 +16,7 @@
 </script>
 
 <div class="buchfrage">
-  <button type="button" class="kopfzeile" aria-expanded={offen} onclick={() => (offen = !offen)}>
+  <button type="button" class="kopfzeile" aria-expanded={offen} onclick={onumschalten}>
     <Symbol name={offen ? "chevron-down" : "chevron-right"} />
     <span class="was"><b>{frage.frage}</b><span class="leise">{datumZeit(frage.gestellt_am)}</span></span>
     {#if frage.stand === "laeuft"}<span class="marke-text info"><Symbol name="circle-notch" dreht />antwortet</span>

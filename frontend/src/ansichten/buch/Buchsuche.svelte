@@ -153,7 +153,7 @@
   </div>
   {#if fragen.length}
     <h3 class="gefragt">Gefragt</h3>
-    {#each fragen as f (f.id)}<Buchfrage buch={buch.id} frage={f} bind:offen={offen[f.id]} onloeschen={() => void loesche(f)} onneu={() => void nochmal(f)} />{/each}
+    {#each fragen as f (f.id)}<Buchfrage buch={buch.id} frage={f} offen={offen[f.id] ?? false} onumschalten={() => (offen = { ...offen, [f.id]: !offen[f.id] })} onloeschen={() => void loesche(f)} onneu={() => void nochmal(f)} />{/each}
   {:else if art === "frage"}
     <p class="leise">Die Frage geht an die Stellen, die die Suche nach Bedeutung im Buch findet. Die KI antwortet nur aus ihnen und nennt sie als Belege zum Springen. Fragen und Antworten bleiben hier, bis du sie löschst.</p>
   {/if}
