@@ -54,6 +54,16 @@ class Filter {
     this.setze(schluessel, [...new Set(werte)].join(","));
   }
 
+  /** Mehrere Schlüssel in einem Schritt; ein leerer Wert nimmt seinen Schlüssel heraus */
+  setzeAlle(werte: Record<string, string>): void {
+    const p = new URLSearchParams([...this.#werte]);
+    for (const [k, w] of Object.entries(werte)) {
+      if (w) p.set(k, w);
+      else p.delete(k);
+    }
+    this.#gehe(p.toString());
+  }
+
   /** ersetzen: derselbe Schritt im Verlauf (ein Wort wächst beim Tippen), sonst ein neuer */
   setze(schluessel: string, wert: string, ersetzen = false): void {
     const p = new URLSearchParams([...this.#werte]);

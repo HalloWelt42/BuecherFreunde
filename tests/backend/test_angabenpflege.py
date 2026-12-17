@@ -146,10 +146,19 @@ def test_zugehoerigkeit_ueber_bandtitel():
 
 
 def test_sammlungsname_mit_kategorie():
-    """BF-147: "Kategorie - Reihe" im Namen einer Sammlung; erfundene Namen."""
+    """BF-147: "Kategorie | Reihe" im Namen einer Sammlung; erfundene Namen."""
     from backend.app.luecken.dienst import reihenname
     from backend.app.services.sammlungsname import kategorie, reihe
-    assert (kategorie("Erna Beispiel - Gartenreihe"), reihe("Erna Beispiel - Gartenreihe")) == ("Erna Beispiel", "Gartenreihe")
+    assert (kategorie("Erna Beispiel | Gartenreihe"), reihe("Erna Beispiel | Gartenreihe")) == ("Erna Beispiel", "Gartenreihe")
     assert (kategorie("Sternenfahrer"), reihe("Sternenfahrer")) == ("", "Sternenfahrer")
     assert reihe("Garten-Reihe") == "Garten-Reihe"
-    assert reihenname([], "Erna Beispiel - Gartenreihe") == "Gartenreihe"
+    assert reihenname([], "Erna Beispiel | Gartenreihe") == "Gartenreihe"
+
+
+def test_keine_zeitschrift_ueber_text_und_nummer():
+    """BF-150: "die Woche" am Textanfang und eine Nummer vorn machen aus einem Roman kein Heft; erfundener Titel."""
+    from backend.app.angabenpflege.regeln import Sammlungsbild, zugehoerigkeit
+    blatt = Sammlungsbild(id=3, name="Die Woche", autoren=set(), art="zeitschrift")
+    reihe = Sammlungsbild(id=4, name="Die Woche", autoren=set(), art="reihe")
+    assert zugehoerigkeit("1 Der Zauberer", "", "1 der zauberer.pdf", "Die Woche verging ...", [blatt]) is None
+    assert zugehoerigkeit("1 Der Zauberer", "", "1 der zauberer.pdf", "Die Woche verging ...", [reihe]).sammlung == 4

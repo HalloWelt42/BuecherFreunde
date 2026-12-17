@@ -1,10 +1,10 @@
-"""Der Name einer Sammlung kann ihre Kategorie tragen: "Nina Beispiel - Insel-Saga" gehört zur Kategorie "Nina Beispiel", die
+"""Der Name einer Sammlung kann ihre Kategorie tragen: "Nina Beispiel | Insel-Saga" gehört zur Kategorie "Nina Beispiel", die
 Reihe heißt "Insel-Saga" (BF-147). Die Bibliothek stellt in der Ordnung "Sammlung" die Sammlungen einer Kategorie
 nebeneinander; Quellen und Erkennen fragen nach der Reihe allein."""
 
 from __future__ import annotations
 
-KATEGORIE_TRENNER = " - "
+KATEGORIE_TRENNER = " | "                    # kommt in echten Namen nicht vor, anders als " - " (BF-149)
 
 
 def kategorie(name: str) -> str:

@@ -45,7 +45,7 @@ def reihenname(baende: list[Buchband], sammlung: str) -> str:
     """Nach welchem Namen die Quelle für diese Bände gefragt wird: der Reihe, die ihre Titel am häufigsten nennen ("Lighthouse
     Quay, Book 2"), sonst der Sammlung. Eine Übersetzung heißt oft anders als die Sammlung. Ist der häufigste Name nur eine
     Abkürzung aus Dateinamen ("DRdZ 17 - ..."), kennt ihn kein Katalog; dann gilt der Name der Sammlung. Private Bücher zählen
-    nie mit. Die Kategorie vor dem Namen ("Nina Beispiel - Insel-Saga") kennt keine Quelle, gefragt wird nach der Reihe."""
+    nie mit. Die Kategorie vor dem Namen ("Nina Beispiel | Insel-Saga") kennt keine Quelle, gefragt wird nach der Reihe."""
     sammlung = sammlungsname.reihe(sammlung)
     zahlen = Counter(e.reihe for b in baende if not b.privat and (e := erkennen(b.titel)))
     if not zahlen:

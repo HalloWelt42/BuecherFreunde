@@ -12,7 +12,7 @@ from backend.app.models.grenzen import SAMMLUNG_ALS_EINTRAG_AB, SAMMLUNG_ALS_EIN
 from backend.app.services.buchliste import BANDORDNUNG
 
 ALS_EINTRAG_AB = "sammlung_als_eintrag_ab"           # Schlüssel in app_settings
-ALS_EINTRAG_AB_VORGABE = 8
+ALS_EINTRAG_AB_VORGABE = 1                           # jede Sammlung ist ein Eintrag (BF-149: "nicht wieder einzeln")
 
 
 class NichtInDerSammlung(ValueError):

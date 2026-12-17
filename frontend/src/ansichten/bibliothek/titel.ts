@@ -19,6 +19,7 @@ export function titelDerFilter(): string {
   const { namen, uebrig } = filternamen(bestand.katalog, filter.werte("category"));
   teile.push(...namen);
   for (const id of uebrig) teile.push(bestand.regal(id)?.name ?? "Regal");
+  if (filter.wert("sammlungskategorie")) teile.push(filter.wert("sammlungskategorie"));
   for (const id of filter.werte("sammlung")) teile.push(bestand.sammlung(id)?.name ?? "Sammlung");
   if (filter.wert("min_rating")) teile.push(filter.wert("min_rating") === "5" ? "5 Sterne" : `ab ${filter.wert("min_rating")} Sternen`);
   return teile.length ? teile.join(", ") : "Alle";

@@ -56,7 +56,7 @@ SORTIERUNG = 1_000_000
 LISTENSEITE = 1_000_000                  # Seiten einer Liste (Blättern)
 VERSATZ = 100_000_000                    # Einträge überspringen
 AUSWAHL_HOECHSTENS = 10_000              # so viele Nummern in einer Anfrage (Sammelaktionen, Zuordnungen)
-SAMMLUNG_ALS_EINTRAG_AB = 2              # ab so vielen Büchern darf eine Sammlung in der Liste ein Eintrag sein (BF-66)
+SAMMLUNG_ALS_EINTRAG_AB = 1              # ab so vielen Büchern darf eine Sammlung in der Liste ein Eintrag sein (BF-66, BF-149)
 SAMMLUNG_ALS_EINTRAG_BIS = 1000          # die größte Grenze, die man dafür einstellen kann
 # Katalog (BF-69)
 KATALOG_NAME = 100                       # Name eines Bereichs oder einer Kategorie

@@ -61,7 +61,7 @@ async def sammlungsbilder() -> list[Sammlungsbild]:
     """Jede Sammlung ab SAMMLUNG_AB Bänden oder mit bekannten Bänden aus einer Quelle, mit den Autoren und Bandtiteln, die
     größte zuerst."""
     aus = []
-    for s in await db.fetch_all("""SELECT c.id, c.name, COUNT(b.id) AS n FROM collections c LEFT JOIN books b ON b.sammlung_id = c.id
+    for s in await db.fetch_all("""SELECT c.id, c.name, c.art, COUNT(b.id) AS n FROM collections c LEFT JOIN books b ON b.sammlung_id = c.id
                                    GROUP BY c.id HAVING n >= ? OR EXISTS (SELECT 1 FROM reihe_band r WHERE r.sammlung_id = c.id)
                                    ORDER BY n DESC""", (SAMMLUNG_AB,)):
         autoren = {normiert(x) for z in await db.fetch_all("""SELECT author FROM books WHERE sammlung_id = ?
@@ -69,7 +69,7 @@ async def sammlungsbilder() -> list[Sammlungsbild]:
                    for x in (z["author"] or "").split(",") if normiert(x)}
         baende = {bandtitel(z["titel"]): str(z["nummer"]) for z in await db.fetch_all(
             "SELECT titel, nummer FROM reihe_band WHERE sammlung_id = ? ORDER BY nummer DESC", (s["id"],)) if bandtitel(z["titel"])}
-        aus.append(Sammlungsbild(id=s["id"], name=sammlungsname.reihe(s["name"]), autoren=autoren, baende=baende))
+        aus.append(Sammlungsbild(id=s["id"], name=sammlungsname.reihe(s["name"]), autoren=autoren, baende=baende, art=s["art"]))
     return aus
 
 

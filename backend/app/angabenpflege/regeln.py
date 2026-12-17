@@ -74,6 +74,7 @@ class Sammlungsbild(BaseModel):
     id: int
     name: str
     autoren: set[str]                       # normiert
+    art: str = "reihe"                      # nur in eine Reihe findet ein Buch über Text und Nummer; Hefte erkennt zeitschrift/
     baende: dict[str, str] = Field(default_factory=dict)   # Titel eines bekannten Bands (bandtitel) und seine Nummer
 
 
@@ -91,11 +92,13 @@ class Zugehoerigkeit(BaseModel):
 def zugehoerigkeit(titel: str, autor: str, datei: str, volltext: str, bilder: list[Sammlungsbild]) -> Zugehoerigkeit | None:
     """Die Sammlung, zu der ein Buch ohne Sammlung gehört: ihr Name im Anfang des Texts oder im Dateinamen, und dazu ein Autor
     der Sammlung oder eine Nummer vorn im Titel; oder der Titel eines bekannten Bands der Reihe und ihr Autor (BF-147). Ein
-    Merkmal allein reicht nie."""
+    Merkmal allein reicht nie. Nur Reihen: ein Heft erkennt allein seine Kennung (zeitschrift/erkennen.py), sonst landet ein
+    Roman, der mit "die Woche" beginnt, in DIE WOCHE (BF-150)."""
     anfang, datei = volltext[:ANFANG].casefold(), (datei or "").casefold()
     namen = {normiert(x) for x in (autor or "").split(",") if normiert(x)}
     nummer = _NUMMER_VORN.match(titel or "")
     gesucht = bandtitel(titel)
+    bilder = [s for s in bilder if s.art == "reihe"]
     for s in bilder:
         if gesucht and (band := s.baende.get(gesucht)) and namen & s.autoren:
             return Zugehoerigkeit(sammlung=s.id, merkmale=["Bandtitel", "Autor"], band=band)

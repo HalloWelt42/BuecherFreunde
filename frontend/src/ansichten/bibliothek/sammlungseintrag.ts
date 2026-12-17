@@ -6,9 +6,9 @@ export const sammlungsweg = (id: number): string => `/collection/${id}`;
 
 export const baende = (n: number): string => anzahl(n, "Band", "Bände");
 
-/** Der Name auf dem Schild: "Nina Beispiel - Insel-Saga" ohne die Kategorie, wenn sie schon als Autor dasteht (BF-147) */
+/** Der Name auf dem Schild: "Nina Beispiel | Insel-Saga" ohne die Kategorie, wenn sie schon als Autor dasteht (BF-147) */
 export function schildname(s: Sammlungseintrag): string {
-  const vorn = `${s.autor} - `;
+  const vorn = `${s.autor} | `;
   return s.autor && s.name.startsWith(vorn) ? s.name.slice(vorn.length) : s.name;
 }
 

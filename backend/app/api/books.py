@@ -206,6 +206,7 @@ async def list_books(
     kategorie: str | None = Query(None, description="Kategorie-ID(s), kommagetrennt"),
     sammlung: Nr | None = Query(None, description="Sammlungs-ID Filter"),
     ohne_sammlung: bool | None = Query(None, description="True: nur Bücher ohne Sammlung, False: nur die in einer"),
+    sammlungskategorie: str | None = Query(None, max_length=200, description="Kategorie im Sammlungsnamen, sonst der Autor (BF-148)"),
     nicht_kategorie: Nr | None = Query(None, description="Nur Bücher, die nicht in diesem Regal stehen"),
     ohne_kategorie: bool | None = Query(None, description="True: nur Bücher in keiner Kategorie des Katalogs, False: nur die in einer"),
     typ: str | None = Query(None, description="Typ-Filter (dokument, heft, katalog, broschuere)"),
@@ -256,6 +257,10 @@ async def list_books(
     if sammlung is not None:
         conditions.append("b.sammlung_id = ?")
         params.append(sammlung)
+
+    if sammlungskategorie:
+        conditions.append(f"{buchliste.BUCHKATEGORIE} = ? COLLATE NOCASE")
+        params.append(sammlungskategorie)
 
     if ohne_sammlung is not None:
         conditions.append(f"b.sammlung_id IS {'' if ohne_sammlung else 'NOT '}NULL")

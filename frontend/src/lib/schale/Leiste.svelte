@@ -6,6 +6,7 @@
   import { zahl } from "../format";
   import { GRAUTON, bereichBeruehrt, bereichGewaehlt, farbeVon, schalteBereich, schalteKategorie, sichtbareBereiche } from "../katalog";
   import { route } from "../router.svelte";
+  import { gruppieren, reihe } from "../sammlungsgruppen";
   import { bestand } from "../stand/bestand.svelte";
   import { filter } from "../stand/filter.svelte";
   import { ich } from "../stand/ich.svelte";
@@ -25,7 +26,17 @@
   let regalwort = $state("");
   let sammlungswort = $state("");
   let regale = $derived(eingrenzen(bestand.leistenRegale, (r) => r.name, regalwort, (r) => an("category", String(r.id)), HOECHSTENS));
-  let sammlungen = $derived(eingrenzen(bestand.sammlungen, (s) => s.name, sammlungswort, (s) => an("sammlung", String(s.id)), HOECHSTENS));
+  // Eine Kategorie mit mehreren Sammlungen ("Nina Beispiel | ...") steht einmal da und zeigt alle ihre Bücher; gewählt oder mit
+  // einer gewählten Sammlung klappen ihre Sammlungen darunter auf (BF-148)
+  let eintraege = $derived(gruppieren(bestand.sammlungen));
+  let sammlungen = $derived(eingrenzen(eintraege, (e) => (e.art === "gruppe" ? [e.name, ...e.sammlungen.map((s) => s.name)].join(" ") : e.sammlung.name), sammlungswort,
+                                       (e) => (e.art === "gruppe" ? gruppeOffen(e.name, e.sammlungen) : an("sammlung", String(e.sammlung.id))), HOECHSTENS));
+  const gruppeOffen = (name: string, glieder: { id: number }[]) => an("sammlungskategorie", name) || glieder.some((g) => an("sammlung", String(g.id)));
+
+  function waehleGruppe(name: string) {
+    filter.setzeAlle({ sammlung: "", sammlungskategorie: filter.hat("sammlungskategorie", name) ? "" : name });
+    zu();
+  }
 
   // Katalog (BF-69): ein Bereich filtert nach allen seinen Kategorien und klappt auf, solange eine davon gewählt ist
   let katalog = $derived(bestand.katalog);
@@ -119,10 +130,25 @@
       {#if bestand.sammlungen.length}
         <h2>Sammlungen</h2>
         {#if sammlungen.mitSuche}<input class="eingabe leistensuche" type="search" placeholder="Sammlung suchen" aria-label="Sammlung suchen" bind:value={sammlungswort} />{/if}
-        {#each sammlungen.gezeigt as s (s.id)}
-          <button type="button" class="punkt" aria-pressed={an("sammlung", String(s.id))} onclick={() => { filter.schalte("sammlung", String(s.id)); zu(); }}>
-            <span class="farbe" style:background={s.color}></span><span class="name">{s.name}</span><span class="zahl">{zahl(s.buch_anzahl)}</span>
-          </button>
+        {#each sammlungen.gezeigt as e (e.art === "gruppe" ? `k:${e.name}` : e.sammlung.id)}
+          {#if e.art === "gruppe"}
+            {@const offen = gruppeOffen(e.name, e.sammlungen)}
+            <button type="button" class="punkt bereichspunkt" aria-pressed={an("sammlungskategorie", e.name)} aria-expanded={offen} onclick={() => waehleGruppe(e.name)}>
+              <Symbol name="layer-group" /><span class="name" title={e.name}>{e.name}</span><span class="zahl">{zahl(e.anzahl)}</span>
+            </button>
+            {#if offen}
+              {#each e.sammlungen as s (s.id)}
+                <button type="button" class="punkt kategoriepunkt" aria-pressed={an("sammlung", String(s.id))} onclick={() => { filter.setzeAlle({ sammlungskategorie: "", sammlung: an("sammlung", String(s.id)) ? "" : String(s.id) }); zu(); }}>
+                  <span class="farbe" style:background={s.color}></span><span class="name" title={s.name}>{reihe(s.name)}</span><span class="zahl">{zahl(s.buch_anzahl)}</span>
+                </button>
+              {/each}
+            {/if}
+          {:else}
+            {@const s = e.sammlung}
+            <button type="button" class="punkt" aria-pressed={an("sammlung", String(s.id))} onclick={() => { filter.schalte("sammlung", String(s.id)); zu(); }}>
+              <span class="farbe" style:background={s.color}></span><span class="name">{s.name}</span><span class="zahl">{zahl(s.buch_anzahl)}</span>
+            </button>
+          {/if}
         {:else}<p class="leise leistenhinweis">Keine Sammlung heißt so.</p>{/each}
         {#if sammlungen.weitere}<p class="leise leistenhinweis">Noch {zahl(sammlungen.weitere)} weitere, Suche verfeinern.</p>{/if}
       {/if}

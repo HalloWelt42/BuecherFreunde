@@ -36,8 +36,8 @@ def folge(daten: dict) -> list[str]:
 # -- Einstellung ------------------------------------------------------------------------------------------------------------
 
 async def test_einstellung_mit_vorgabe_und_grenzen(client):
-    assert (await client.get("/api/collections/einstellungen")).json() == {"als_eintrag_ab": 8}
-    for falsch in (1, 1001, "viele"):
+    assert (await client.get("/api/collections/einstellungen")).json() == {"als_eintrag_ab": 1}
+    for falsch in (0, 1001, "viele"):
         r = await client.put("/api/collections/einstellungen", json={"als_eintrag_ab": falsch})
         assert r.status_code == 422 and "als_eintrag_ab" in r.json()["detail"]
     await grenze(client, 2)
@@ -57,7 +57,11 @@ async def test_ab_der_grenze_ein_eintrag(client, test_db):
     await buch(test_db, "Apfelbaum")
     await buch(test_db, "Zugvogel")
 
-    d = await liste(client)                                                       # Vorgabe 8: nichts zusammengefasst
+    d = await liste(client)                                                       # Vorgabe 1: jede Sammlung ein Eintrag (BF-149)
+    assert folge(d) == ["Apfelbaum", "[Mondgarten]", "[Sternenfahrer]", "Zugvogel"]
+
+    await grenze(client, 8)
+    d = await liste(client)                                                       # 8: nichts zusammengefasst
     assert len(d["eintraege"]) == 7 and d["sammlungen_zusammengefasst"] == 0 and d["in_sammlungen"] == 0
 
     await grenze(client, 3)
@@ -185,10 +189,10 @@ async def test_filter_ohne_sammlung_und_nicht_im_regal(client, test_db):
 
 
 async def test_nach_sammlung_je_kategorie(client, test_db):
-    """BF-147: "Kategorie - Reihe" stellt Reihen nebeneinander, auch unter anderem Autor; lose Bücher der Kategorie dahinter."""
-    garten = await sammlung_erstellen(test_db, name="Erna Beispiel - Gartenreihe")
-    meer = await sammlung_erstellen(test_db, name="Erna Beispiel - Meerreihe")
-    deck = await sammlung_erstellen(test_db, name="Erna Beispiel - Deckname")
+    """BF-147: "Kategorie | Reihe" stellt Reihen nebeneinander, auch unter anderem Autor; lose Bücher der Kategorie dahinter."""
+    garten = await sammlung_erstellen(test_db, name="Erna Beispiel | Gartenreihe")
+    meer = await sammlung_erstellen(test_db, name="Erna Beispiel | Meerreihe")
+    deck = await sammlung_erstellen(test_db, name="Erna Beispiel | Deckname")
     await buch(test_db, "Blaues Meer", sammlung=meer, band="2")
     await buch(test_db, "Graues Meer", sammlung=meer, band="1")
     await buch(test_db, "Grünes Tal", sammlung=garten, band="1")
@@ -197,4 +201,4 @@ async def test_nach_sammlung_je_kategorie(client, test_db):
     await buch(test_db, "Anderes", autor="Anton Anders")
     await grenze(client, 2)
     d = await liste(client, sortierung="sammlung", richtung="asc")
-    assert folge(d) == ["Anderes", "Geheim", "Grünes Tal", "[Erna Beispiel - Meerreihe]", "Einzelroman"]
+    assert folge(d) == ["Anderes", "Geheim", "Grünes Tal", "[Erna Beispiel | Meerreihe]", "Einzelroman"]

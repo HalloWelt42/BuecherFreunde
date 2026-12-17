@@ -53,7 +53,7 @@ AUSGABENFOLGE = (Teil("b.ausgabe_jahr"), Teil("b.sonderheft", fest="ASC"), Teil(
 BANDFOLGE = AUSGABENFOLGE + bandfolge("b.band_nummer")
 
 # Nach Sammlung (BF-147): je Kategorie ihre Sammlungen nebeneinander, nach Namen, darin in Bandfolge, die Bücher ohne Sammlung
-# dahinter. Die Kategorie steht im Namen vor KATEGORIE_TRENNER ("Nina Beispiel - Insel-Saga"), sonst gilt der Autor; ein Buch
+# dahinter. Die Kategorie steht im Namen vor KATEGORIE_TRENNER ("Nina Beispiel | Insel-Saga"), sonst gilt der Autor; ein Buch
 # ohne Sammlung gehört zur Kategorie seines Autors (services/sammlungsname.py). Eine reine Ansicht, die Teile vor der
 # Bandfolge gelten auch für einen Sammlungseintrag (_schluessel_der_sammlung).
 
