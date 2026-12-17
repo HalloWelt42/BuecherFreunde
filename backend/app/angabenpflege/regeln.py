@@ -26,7 +26,8 @@ _ZUSATZ = re.compile(r"\s*[\(\[]\s*(?:German|Deutsche|English|Englische|Kindle)\
 _GATTUNG = re.compile(r"(?:\s*:|\s+-)\s*(?:Ein\s+)?(?:Roman|Thriller|Kriminalroman|Krimi|Psychothriller|Liebesroman|Fantasyroman|"
                       r"Science-Fiction-Roman|Erzählung|Erzählungen|Novelle)\s*$", re.I)
 PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", "anonymous", "anonym", "none", "null", "n a", "various",
-                         "unbekannter autor", "any"})
+                         "unbekannter autor", "any", "user", "admin", "administrator", "standard", "mitarbeiter",
+                         "contractor", "benutzer", "owner"})                      # auch Benutzerkonten aus PDF-Angaben
 _FUSSNOTE = re.compile(r"(?<=[^\W\d_])[\d*\u2020\u2021]+(?=\s|$)")     # "Muster1", "Probe*2", "Name\u2020"
 _REST = re.compile(r"^\W*(?:=\d+=|and\s+|und\s+)|\(\d+\)|(?:\s+\d{1,2})+$|[\\\s]+$")   # "=1=", "and ", "(001)", " 1 3", "\\"
 _KEIN_NAME = re.compile(r"[@$:/\\]|https?|www\.|\w\.(?:com|de|net|org|edu|io|html?)\b|\d|\b(?:Inc|GmbH|Verlag|Build|Revision|Systems?)\b", re.I)
@@ -34,7 +35,7 @@ KUERZESTER_NAME = 4                         # so viele Zeichen hat ein Name mind
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 8                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 9                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -145,10 +146,10 @@ def umlaute(text: str, im_text: dict[str, int]) -> str:
 
 def autor_glatt(autor: str) -> str:
     """Ohne Platzhalter, jeder Name "Vorname Nachname"; mehrere bleiben durch Komma getrennt."""
-    a = (autor or "").strip()
+    a = (autor or "").strip().replace("_ ", ", ").replace("_", " ")   # "Muster_ Erika": ein Komma aus einem Dateinamen
     if normiert(a) in {normiert(p) for p in PLATZHALTER}:
         return ""
-    teile = [t.strip() for t in re.split(r"\s*;\s*|\s+&\s+|\s*/\s*", a) if t.strip()]
+    teile = [t.strip() for t in re.split(r"\s*;\s*|\s+&\s+|\s*/\s*|\s+and\s+|\s*\u00b7\s*", a) if t.strip()]
     if len(teile) == 1 and (m := re.fullmatch(r"([^,]+),\s*([^,]+)", a)) and " " not in m.group(1).strip() and len(m.group(2).split()) <= 3:
         return f"{m.group(2).strip()} {m.group(1).strip()}"          # "Beispiel, Nina": ein Name, umgestellt
     if len(teile) > 1:
@@ -160,9 +161,13 @@ def ein_name(name: str) -> str:
     """Ein Name ohne Fußnotenzeichen; leer, wenn er danach keiner ist."""
     if len(name.split()) == 1 and re.search(r"\d", name):
         return ""                                                     # "Scanner2": ein Programm, keine Fußnote
-    n = _REST.sub("", _FUSSNOTE.sub("", name)).strip(" ,;")
+    n = _REST.sub("", _FUSSNOTE.sub("", re.sub(r"\s*\([^()]*\)\s*$", "", name))).strip(" ,;")   # "(Firma)" am Ende
     n = " ".join(_REST.sub(" ", n).split())
     if not n or _KEIN_NAME.search(n) or (len(n.split()) == 1 and len(n) < KUERZESTER_NAME) or len(n.split()) > 5:
+        return ""
+    if n.lower() != n.upper() and not any(w[0].isupper() for w in n.split()):
+        return ""                                                     # "jemand", "e mat": ein Benutzername, kein Name
+    if normiert(n) in {normiert(p) for p in PLATZHALTER}:
         return ""
     return n
 
@@ -180,6 +185,10 @@ def schreibweise(name: str, bekannte: Bekannte, schreibweisen: Schreibweisen) ->
     w = k.split()
     if len(w) == 2 and len(w[0]) == 1:
         passend = [b for b in bekannte if len(b.split()) == 2 and b.split()[1] == w[1] and len(b.split()[0]) > 1 and b[0] == w[0]]
+        if len(passend) == 1:
+            k = passend[0]
+    elif len(w) == 1 and k not in bekannte:                           # nur der Nachname ("Mustré"): der eine bekannte Autor
+        passend = [b for b in bekannte if len(b.split()) > 1 and b.split()[-1] == k]
         if len(passend) == 1:
             k = passend[0]
     return schreibweisen.get(k, name)
@@ -207,12 +216,23 @@ def _vorname(name: str, bekannte: Bekannte) -> int:
     return sum(1 for b in bekannte if len(b.split()) > 1 and b.split()[0] == erstes)
 
 
+def _bekannt(name: str, bekannte: Bekannte) -> bool:
+    w = normiert(name).split()
+    return bool(w) and any(" ".join(f) in bekannte for f in (w, w[::-1], w[1:] + w[:1])) or normiert(autor_glatt(name)) in bekannte
+
+
 def vertauscht(titel: str, autor: str, bekannte: Bekannte) -> bool:
     """Steht ein bekannter Autor als Titel und der Autor ist keiner: Titel und Autor sind vertauscht."""
-    def bekannt(name: str) -> bool:
-        w = normiert(name).split()
-        return bool(w) and (" ".join(w) in bekannte or " ".join(reversed(w)) in bekannte or normiert(autor_glatt(name)) in bekannte)
-    return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
+    return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and _bekannt(titel, bekannte) and not _bekannt(autor, bekannte)
+
+
+def autor_vorn_im_titel(titel: str, autor: str, bekannte: Bekannte) -> str:
+    """ "Muster, Erika - Reihe 3" als Titel und der Autor ist keiner: der Name vorn ist der Autor, das Autorenfeld der Titel.
+    Liefert den Namen oder ""."""
+    vorn, _, rest = titel.partition(" - ")
+    if rest and autor and _bekannt(vorn, bekannte) and not _bekannt(autor, bekannte) and len(normiert(vorn).split()) in (2, 3):
+        return vorn.strip()
+    return ""
 
 
 def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | None = None,
@@ -221,6 +241,9 @@ def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | No
     t, a = titel or "", autor or ""
     if bekannte is not None and vertauscht(t, a, bekannte):
         t, a = a, namensfolge(t, bekannte)
+        gruende.append("Titel und Autor getauscht")
+    elif bekannte is not None and (vorn := autor_vorn_im_titel(t, a, bekannte)):
+        t, a = a, vorn
         gruende.append("Titel und Autor getauscht")
     neu = titel_ohne_zusatz(t)
     if neu != t:

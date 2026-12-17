@@ -27,13 +27,14 @@ BEKANNT_AB = 2                       # ein Autorenname gilt als bekannt, wenn so
 
 
 async def bekannte_autoren() -> Bekannte:
-    """Jeder Autorenname mit der Zahl seiner Bücher; ein Name aus der Autorenliste zählt mindestens BEKANNT_AB."""
+    """Jeder Autorenname mit der Zahl seiner Bücher; ein Autor mit Angaben aus einem Lexikon zählt mindestens BEKANNT_AB.
+    Ein bloßer Eintrag der Autorenliste zählt nicht: dort stehen auch Titel, die einmal im Autorenfeld standen (BF-146)."""
     zahl: Bekannte = {}
     for z in await db.fetch_all("SELECT author FROM books WHERE author != ''"):
         for name in z["author"].split(","):
             if n := normiert(name):
                 zahl[n] = zahl.get(n, 0) + 1
-    for z in await db.fetch_all("SELECT name FROM authors"):
+    for z in await db.fetch_all("SELECT name FROM authors WHERE wikidata_id != '' OR biography != ''"):
         n = normiert(z["name"])
         zahl[n] = max(zahl.get(n, 0), BEKANNT_AB)
     return {n: k for n, k in zahl.items() if k >= BEKANNT_AB}

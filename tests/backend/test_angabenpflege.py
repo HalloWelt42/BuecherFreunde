@@ -114,3 +114,19 @@ def test_namensfolge_drei_woerter_und_gleichstand():
     assert namensfolge("Probe Lena", gleich) == "Lena Probe"
     assert namensfolge("Lena Probe", gleich) == "Lena Probe"
     assert autor_glatt("www.beispiel-seite.de") == "" and autor_glatt("Beispiel.com") == ""
+
+
+def test_vertauscht_und_nachname_allein():
+    """BF-146: Name vorn im Titel, Nachname allein, drei Wörter mit Nachname vorn; erfundene Autoren."""
+    from backend.app.services.sammlungsfinder import normiert
+    namen = ["Erika Maria Muster", "Paul Probe", "Jean le Mustré"]
+    b = {normiert(x): 5 for x in namen}
+    s = {normiert(x): x for x in namen}
+    assert (lambda g: (g.titel, g.autor))(glaetten("Muster Erika Maria", "Der Weg", "", b, s)) == ("Der Weg", "Erika Maria Muster")
+    assert (lambda g: (g.titel, g.autor))(glaetten("Probe, Paul - Reihe 3", "Der Fluss", "", b, s)) == ("Der Fluss", "Paul Probe")
+    assert glaetten("Ein Titel", "Mustre", "", b, s).autor == "Jean le Mustré"
+    assert glaetten("Ein Titel", "Unbekanntname", "", b, s).autor == "Unbekanntname"
+    assert autor_glatt("Erika Muster and Paul Probe") == "Erika Muster, Paul Probe"
+    assert autor_glatt("Muster_ Erika") == "Erika Muster"
+    assert autor_glatt("Erika Muster (Beispiel GmbH)") == "Erika Muster"
+    assert autor_glatt("admin") == "" and autor_glatt("jemand") == ""
