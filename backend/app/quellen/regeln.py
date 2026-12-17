@@ -91,7 +91,7 @@ WIKIPEDIA = Regel(kennung="wikipedia", name="Lexikon", anbieter="Wikipedia und W
                   ein_takt=True, abstand_s=1.0, abstand_mit_kontakt_s=0.5, je_minute=9, je_minute_mit_kontakt=90, treffer_tage=60, hintergrund_tag=4000)
 # Einfache Abrufe reichlich, Suchen höchstens 30 je Minute; Antworten mindestens 12 Stunden behalten
 GND = Regel(kennung="gnd", name="Normdatei", anbieter="Gemeinsame Normdatei über lobid.org", schalter="gnd_enabled", art="autor", adresse="https://lobid.org/gnd",
-            rechner=frozenset({"lobid.org"}), abstand_s=0.8, je_minute=25, treffer_tage=60, hintergrund_tag=2000)
+            rechner=frozenset({"lobid.org"}), abstand_s=0.8, je_minute=25, geduld="gnd_geduld_s", treffer_tage=60, hintergrund_tag=2000)
 # Gutendex ist oft überlastet: gefragt wird nur ausdrücklich, mit großzügiger Geduld (BF-98); beim Tippen sucht der eigene Katalog
 GUTENBERG = Regel(kennung="gutenberg", name="Gemeinfreie Bücher", anbieter="Project Gutenberg über Gutendex", schalter="gutenberg_enabled", art="bestand", adresse="https://gutendex.com",
                   rechner=frozenset({"gutendex.com"}), abstand_s=2.0, je_minute=15, zeit_s=40, geduld="gutenberg_suche_geduld_s", treffer_tage=14, leer_tage=3,

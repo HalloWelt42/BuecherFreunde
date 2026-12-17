@@ -130,3 +130,4 @@ def test_vertauscht_und_nachname_allein():
     assert autor_glatt("Muster_ Erika") == "Erika Muster"
     assert autor_glatt("Erika Muster (Beispiel GmbH)") == "Erika Muster"
     assert autor_glatt("admin") == "" and autor_glatt("jemand") == ""
+

@@ -226,3 +226,11 @@ async def test_neubilden_behaelt_autoren_mit_normdatei(client, test_db):
     await uebernahme.verweise_setzen(nr, {"gnd": "999000055"})
     r = (await client.post("/api/authors/resync")).json()
     assert r["beibehalten"] == 1 and (await client.get(f"/api/authors/{nr}")).status_code == 200 and (await client.get(f"/api/authors/{weg}")).status_code == 404
+
+
+def test_normdatei_wartet_laenger(monkeypatch):
+    """BF-146: die Normdatei antwortet zeitweise erst nach über 20 s; ihre Wartezeit ist eine eigene Einstellung."""
+    from backend.app.core.config import settings
+    from backend.app.quellen import regeln
+    monkeypatch.setattr(settings, "gnd_geduld_s", 33)
+    assert regeln.GND.zeitgrenze == 33
