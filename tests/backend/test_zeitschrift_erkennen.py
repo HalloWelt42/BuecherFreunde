@@ -45,3 +45,10 @@ def test_weitere_schreibweisen():
     e = heft("(Ebook - German) Probe-Magazin - Ausgabe 05.2003")
     assert (e.zeitschrift, e.ausgabe.jahr, e.ausgabe.nr) == ("Probe-Magazin", 2003, 5)
     assert schluessel("F't Magazin") == schluessel("Ft") and schluessel("Probe-Magazin") != schluessel("Probe")
+
+
+def test_hefttitel():
+    from backend.app.zeitschrift.einordnen import hefttitel
+    assert hefttitel("Probe", 2007, 3, False) == "Probe 03/2007"
+    assert hefttitel("Probe", 2025, 2, True, "Basteln") == "Probe Sonderheft (Basteln) 02/2025"
+    assert hefttitel("Probe", 2025, None, True) == "Probe Sonderheft 2025"
