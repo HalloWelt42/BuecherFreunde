@@ -136,9 +136,11 @@ FarbeOderLeer = Annotated[str, StringConstraints(strip_whitespace=True), AfterVa
 Isbn = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9Xx -]{0,20}$")]
 Symbol = Annotated[str, StringConstraints(strip_whitespace=True, max_length=SYMBOL, pattern=r"^[a-z0-9-]*$")]
 
+# Texte, die leer sein dürfen
+Autor = Annotated[str, _frei(AUTOR)]                       # leer: kein Autor bekannt (BF-146)
+
 # Texte, die nicht leer sein dürfen
 Titel = Annotated[str, _pflicht(TITEL)]
-Autor = Annotated[str, _pflicht(AUTOR)]
 Notiz = Annotated[str, _pflicht(NOTIZ)]
 Regalname = Annotated[str, _pflicht(REGAL)]
 Sammlungsname = Annotated[str, _pflicht(SAMMLUNG)]

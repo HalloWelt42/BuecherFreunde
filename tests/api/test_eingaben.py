@@ -25,7 +25,7 @@ async def ohne_ausnahmen(test_db, auth_headers):
 
 @pytest.mark.parametrize(("feld", "wert", "meldung"), [
     ("title", "   ", "Titel: darf nicht leer sein"),
-    ("author", "", "Autor: darf nicht leer sein"),
+    ("author", "x" * 1001, "Autor: höchstens"),
     ("title", "x" * 501, "Titel: höchstens 500 Zeichen"),
     ("year", 99_999, "Jahr: höchstens"),
     ("year", 12, "Jahr: mindestens 1000"),

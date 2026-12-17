@@ -74,3 +74,12 @@ async def test_platzhalter_auch_bei_hand_bearbeitet(test_db):
     z = {r["id"]: r["author"] for r in await test_db.fetch_all("SELECT id, author FROM books")}
     assert z[a] == "" and z[b] == "Muster, Erika"
     await glaetten_lauf.stoppen()
+
+
+async def test_autor_leeren(client, test_db):
+    """BF-146: ein falscher Autor lässt sich leeren; das Buch hat danach keinen verknüpften Autor."""
+    a = await buch_erstellen(test_db, hash="l1", title="Ein Titel", author="Erika Muster")
+    r = await client.patch(f"/api/books/{a}", json={"author": ""})
+    assert r.status_code == 200, r.text
+    z = await test_db.fetch_one("SELECT author, (SELECT COUNT(*) FROM book_authors WHERE book_id = ?) AS n FROM books WHERE id = ?", (a, a))
+    assert (z["author"], z["n"]) == ("", 0)
