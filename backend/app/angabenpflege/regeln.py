@@ -4,6 +4,10 @@
 - Umlaute in Ersatzschreibung ("Gefaehrliche") werden echte, wenn der Text des Buchs das Wort so schreibt; ohne Beleg im Text
   bleibt es, denn "Michael", "Israel" oder "Feuer" sind richtig.
 - Platzhalter statt Autor ("authors_sort", "Unbekannt") fallen weg; "Beispiel, Nina" wird "Nina Beispiel".
+- Ein Name trägt die Schreibweise, die die meisten Bücher tragen ("Mustre" wird "Mustré", "K.H.Muster" wird "K. H. Muster"),
+  eine bloße Initiale den vollen Vornamen, wenn genau ein bekannter Autor passt (BF-146).
+- Fußnotenzeichen aus PDF-Angaben fallen weg ("Anna Muster1", "Erika Probe*2"); was danach kein Name ist (Programme wie
+  "Scanner2", Mailadressen, Versionsangaben), fällt ganz weg.
 - Titel und Autor vertauscht ("Probe Paul" als Titel): der Titel ist ein bekannter Autor, der Autor nicht.
 - Auszüge aus einem Wiki (BF-133) erkennt `wikiauszug` am Text: freie Lizenz am Ende und dazu die Quellen- und
   Bearbeiterliste, der Seitenkopf der Buchfunktion (Titel, Seite 1, Titel) oder Wikibooks am Ende; ein Buch, das Wikibooks
@@ -21,11 +25,16 @@ from backend.app.services.sammlungsfinder import normiert
 _ZUSATZ = re.compile(r"\s*[\(\[]\s*(?:German|Deutsche|English|Englische|Kindle)\s+(?:Edition|Ausgabe)\s*[\)\]]", re.I)
 _GATTUNG = re.compile(r"(?:\s*:|\s+-)\s*(?:Ein\s+)?(?:Roman|Thriller|Kriminalroman|Krimi|Psychothriller|Liebesroman|Fantasyroman|"
                       r"Science-Fiction-Roman|Erzählung|Erzählungen|Novelle)\s*$", re.I)
-PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", "anonymous", "anonym", "none", "null", "n a", "various"})
+PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", "anonymous", "anonym", "none", "null", "n a", "various",
+                         "unbekannter autor", "any"})
+_FUSSNOTE = re.compile(r"(?<=[^\W\d_])[\d*\u2020\u2021]+(?=\s|$)")     # "Muster1", "Probe*2", "Name\u2020"
+_REST = re.compile(r"^\W*(?:=\d+=|and\s+|und\s+)|\(\d+\)|(?:\s+\d{1,2})+$|[\\\s]+$")   # "=1=", "and ", "(001)", " 1 3", "\\"
+_KEIN_NAME = re.compile(r"[@$:/\\]|https?|\d|\b(?:Inc|GmbH|Verlag|Build|Revision|Systems?)\b", re.I)
+KUERZESTER_NAME = 4                         # so viele Zeichen hat ein Name mindestens, der allein steht
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 6                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 7                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -139,15 +148,41 @@ def autor_glatt(autor: str) -> str:
     a = (autor or "").strip()
     if normiert(a) in {normiert(p) for p in PLATZHALTER}:
         return ""
-    teile = [t.strip() for t in re.split(r"\s*;\s*|\s+&\s+", a) if t.strip()]
+    teile = [t.strip() for t in re.split(r"\s*;\s*|\s+&\s+|\s*/\s*", a) if t.strip()]
     if len(teile) == 1 and (m := re.fullmatch(r"([^,]+),\s*([^,]+)", a)) and " " not in m.group(1).strip() and len(m.group(2).split()) <= 3:
         return f"{m.group(2).strip()} {m.group(1).strip()}"          # "Beispiel, Nina": ein Name, umgestellt
     if len(teile) > 1:
-        return ", ".join(autor_glatt(t) or t for t in teile)
-    return a
+        return ", ".join(n for t in teile if (n := autor_glatt(t)))
+    return ein_name(a)
+
+
+def ein_name(name: str) -> str:
+    """Ein Name ohne Fußnotenzeichen; leer, wenn er danach keiner ist."""
+    if len(name.split()) == 1 and re.search(r"\d", name):
+        return ""                                                     # "Scanner2": ein Programm, keine Fußnote
+    n = _REST.sub("", _FUSSNOTE.sub("", name)).strip(" ,;")
+    n = " ".join(_REST.sub(" ", n).split())
+    if not n or _KEIN_NAME.search(n) or (len(n.split()) == 1 and len(n) < KUERZESTER_NAME) or len(n.split()) > 5:
+        return ""
+    return n
 
 
 Bekannte = dict[str, int]                   # Autorennamen (normiert) und wie viele Bücher sie tragen
+Schreibweisen = dict[str, str]              # je Autorenname (normiert) die Schreibweise, die die meisten Bücher tragen
+
+
+def schreibweise(name: str, bekannte: Bekannte, schreibweisen: Schreibweisen) -> str:
+    """Die Schreibweise, unter der die Bibliothek den Namen führt; eine Initiale ("E Muster") wird der volle Vorname, wenn
+    genau ein bekannter Autor mit diesem Nachnamen so anfängt. Mehrere Namen (durch Komma getrennt) je für sich."""
+    if "," in name:
+        return ", ".join(schreibweise(t.strip(), bekannte, schreibweisen) for t in name.split(","))
+    k = normiert(name)
+    w = k.split()
+    if len(w) == 2 and len(w[0]) == 1:
+        passend = [b for b in bekannte if len(b.split()) == 2 and b.split()[1] == w[1] and len(b.split()[0]) > 1 and b[0] == w[0]]
+        if len(passend) == 1:
+            k = passend[0]
+    return schreibweisen.get(k, name)
 
 
 def namensfolge(name: str, bekannte: Bekannte) -> str:
@@ -170,7 +205,8 @@ def vertauscht(titel: str, autor: str, bekannte: Bekannte) -> bool:
     return bool(titel and autor) and len(normiert(titel).split()) in (2, 3) and bekannt(titel) and not bekannt(autor)
 
 
-def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | None = None) -> Geglaettet:
+def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | None = None,
+             schreibweisen: Schreibweisen | None = None) -> Geglaettet:
     gruende = []
     t, a = titel or "", autor or ""
     if bekannte is not None and vertauscht(t, a, bekannte):
@@ -195,6 +231,8 @@ def glaetten(titel: str, autor: str, volltext: str = "", bekannte: Bekannte | No
     neu = autor_glatt(a)
     if bekannte and neu:
         neu = namensfolge(neu, bekannte)
+        if schreibweisen:
+            neu = schreibweise(neu, bekannte, schreibweisen)
     if neu != a:
         gruende.append("Autor vereinheitlicht" if neu else "Platzhalter als Autor entfernt")
         a = neu

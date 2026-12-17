@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter, defaultdict
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, glaetten, zugehoerigkeit
+from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, glaetten, zugehoerigkeit
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.config import settings
 from backend.app.core.database import db
@@ -38,6 +39,21 @@ async def bekannte_autoren() -> Bekannte:
     return {n: k for n, k in zahl.items() if k >= BEKANNT_AB}
 
 
+def _vorzug(form: str) -> tuple[int, int]:
+    """Bei gleich vielen Büchern: Akzente und Leerzeichen nach Punkten gewinnen ("Mustré" vor "Mustre", "K. H." vor "K.H.")."""
+    return sum(1 for z in form if ord(z) > 127), form.count(". ")
+
+
+async def schreibweisen() -> Schreibweisen:
+    """Je Autorenname (normiert) die Schreibweise, die die meisten Bücher tragen."""
+    zahl: dict[str, Counter[str]] = defaultdict(Counter)
+    for z in await db.fetch_all("SELECT author FROM books WHERE author != ''"):
+        for name in z["author"].split(","):
+            if (form := " ".join(name.split())) and (n := normiert(form)):
+                zahl[n][form] += 1
+    return {n: max(formen, key=lambda f: (formen[f], *_vorzug(f))) for n, formen in zahl.items()}
+
+
 async def sammlungsbilder() -> list[Sammlungsbild]:
     """Jede Sammlung ab SAMMLUNG_AB Bänden mit den Autoren ihrer Bände, die größte zuerst."""
     aus = []
@@ -57,6 +73,7 @@ class Glaetten(Auftrag):
         super().__init__()
         self._anstoss = asyncio.Lock()
         self._bekannte: Bekannte | None = None
+        self._schreibweisen: Schreibweisen | None = None
         self._bilder: list[Sammlungsbild] | None = None
 
     def abstand_s(self) -> float:
@@ -81,6 +98,7 @@ class Glaetten(Auftrag):
                 return
             if await self._offen():
                 self._bekannte = None
+                self._schreibweisen = None
                 self._bilder = None
                 await self.beginnen()
 
@@ -91,12 +109,13 @@ class Glaetten(Auftrag):
             return False
         if self._bekannte is None:
             self._bekannte = await bekannte_autoren()
+            self._schreibweisen = await schreibweisen()
         if self._bilder is None:
             self._bilder = await sammlungsbilder()
         for z in zeilen:
             gruende = ""
             text = await asyncio.to_thread(load_fulltext, z["hash"]) or ""
-            g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte)
+            g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte, self._schreibweisen)
             if g.wiki and z["sammlung_id"] is None and (sammlung := await self._wikisammlung()):
                 await db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (sammlung, z["id"]))
             elif z["sammlung_id"] is None and (zu := zugehoerigkeit(z["title"] or "", z["author"] or "", z["file_name"] or "", text, self._bilder)):

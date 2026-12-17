@@ -71,3 +71,34 @@ def test_zugehoerigkeit():
     assert z and z.sammlung == 7 and z.band == "23"
     assert zugehoerigkeit("Kalte Sonne", "Hans Probe", "x.epub", "Sternfahrer Nr. 23", bilder) is None
     assert zugehoerigkeit("0023 Kalte Sonne", "Erika Muster", "x.epub", "Ein anderer Roman", bilder) is None
+
+
+def test_fussnoten_und_kein_name():
+    """BF-146: Fußnotenzeichen aus PDF-Angaben fallen weg, Programme und Versionsangaben sind keine Autoren."""
+    assert autor_glatt("Erika Muster1") == "Erika Muster"
+    assert autor_glatt("Max Probe*2") == "Max Probe"
+    assert autor_glatt("Lena Beispiel1 3") == "Lena Beispiel"
+    assert autor_glatt("=1=Otto Probe1") == "Otto Probe"
+    assert autor_glatt("Paul (001) Muster") == "Paul Muster"
+    assert autor_glatt("Erika Muster\\") == "Erika Muster"
+    assert autor_glatt("Scanner2") == ""
+    assert autor_glatt("Werkzeug 19.01") == ""
+    assert autor_glatt("Inc. jemand@example.org") == ""
+    assert autor_glatt("Unbekannter Autor") == ""
+    assert autor_glatt("abc") == ""
+    assert autor_glatt("Erika Muster/ Max Probe") == "Erika Muster, Max Probe"
+    assert autor_glatt("E. T. A. Probe") == "E. T. A. Probe"
+
+
+def test_schreibweise_der_mehrheit_und_initiale():
+    """BF-146: ein Name trägt die Schreibweise der meisten Bücher, eine Initiale den eindeutigen vollen Vornamen."""
+    from backend.app.services.sammlungsfinder import normiert
+    bekannte = {normiert("Jean-Paul Mustré"): 9, normiert("K. L. Probe"): 8, normiert("Erika Beispiel"): 12}
+    schreibweisen = {normiert("Jean-Paul Mustré"): "Jean-Paul Mustré", normiert("K. L. Probe"): "K. L. Probe",
+                     normiert("Erika Beispiel"): "Erika Beispiel"}
+    assert glaetten("T", "Jean-Paul Mustre", "", bekannte, schreibweisen).autor == "Jean-Paul Mustré"
+    assert glaetten("T", "K.L.Probe", "", bekannte, schreibweisen).autor == "K. L. Probe"
+    assert glaetten("T", "E Beispiel", "", bekannte, schreibweisen).autor == "Erika Beispiel"
+    assert glaetten("T", "F Beispiel", "", bekannte, schreibweisen).autor == "F Beispiel"
+    zwei = {**bekannte, normiert("Emil Beispiel"): 3}
+    assert glaetten("T", "E Beispiel", "", zwei, schreibweisen).autor == "E Beispiel"      # zwei passen: bleibt
