@@ -100,7 +100,9 @@ async def themenstand() -> Themenstand:
     wo, werte = _offen(liste)
     offen = (await db.fetch_one(f"SELECT COUNT(*) AS n FROM books b WHERE {wo}", werte))["n"]
     zahlen = {(z["thema"], z["stand"], z["isbn"]): z["n"] for z in await db.fetch_all(
-        "SELECT thema, stand, grund LIKE 'ISBN%' AS isbn, COUNT(*) AS n FROM thema_urteil WHERE fassung = ? GROUP BY 1, 2, 3", (liste.fassung,))}
+        """SELECT u.thema, CASE WHEN u.stand = 'vorschlag' AND u.thema != '' AND b.sammlung_id IS NOT NULL THEN 'anderswo' ELSE u.stand END AS stand,
+                  u.grund LIKE 'ISBN%' AS isbn, COUNT(*) AS n FROM thema_urteil u JOIN books b ON b.id = u.buch_id
+           WHERE u.fassung = ? GROUP BY 1, 2, 3""", (liste.fassung,))}      # schon in einer anderen Sammlung: kein offener Vorschlag
     themen = []
     for t in liste.themen:
         beispiele = await db.fetch_all("""SELECT b.id, b.title FROM thema_urteil u JOIN books b ON b.id = u.buch_id

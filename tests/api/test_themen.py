@@ -70,6 +70,15 @@ async def test_vorschlag_dann_uebernehmen_dann_automatisch(client, test_db, ki_t
     assert await sammlung(test_db, gpu) == "Computertechnik | Grafik und GPU"
     assert await sammlung(test_db, roman) is None and await sammlung(test_db, buch) is None
 
+    ki_themen.themen["Folien Teil 1"] = "grafik"                  # schon in einer Reihe: bleibt dort und zählt nicht als offen
+    reihe = await werk(test_db, "t7", "Folien Teil 1", "Kerne.")
+    c = await test_db.execute("INSERT INTO collections (name, color) VALUES ('Folienreihe', '#000000')")
+    await test_db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (c.lastrowid, reihe))
+    await test_db.execute("INSERT INTO thema_urteil (buch_id, thema, stand, fassung) VALUES (?, 'grafik', 'vorschlag', ?)", (reihe, regeln.themenliste().fassung))
+    await test_db.commit()
+    s = (await client.get("/api/themen")).json()
+    assert sum(t["vorgeschlagen"] for t in s["themen"]) == 0
+
     ki_themen.themen["Neues Datenblatt"] = "elektronik"            # neues Material kommt gleich in seine Sammlung
     neu = await werk(test_db, "t6", "Neues Datenblatt", "Pinbelegung.")
     await themenlauf.anstossen()
