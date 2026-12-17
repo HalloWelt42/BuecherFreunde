@@ -78,6 +78,7 @@
     gap: 0.5rem;
   }
   .thema {
+    min-width: 0;
     display: grid;
     align-content: start;
     gap: 0.25rem;
@@ -86,12 +87,14 @@
   .kopf {
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
     gap: 0.5rem;
   }
   .zahlen {
     white-space: nowrap;
   }
   ul {
+    min-width: 0;
     margin: 0;
     padding-inline-start: 1rem;
     font-size: 0.9em;
