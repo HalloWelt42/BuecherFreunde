@@ -164,6 +164,7 @@ class Settings(BaseSettings):
     gutenberg_katalog_pfad: str = Field(default="/cache/epub/feeds/pg_catalog.csv.gz", pattern=r"^/[\w./-]+$")   # Katalogdatei auf den Spiegeln
     gutenberg_katalog_tage: int = Field(default=7, ge=1)       # älter als so viele Tage: die nächtliche Pflege erneuert ihn
     gutenberg_suche_geduld_s: float = Field(default=120, gt=0)  # so lange wartet "Bei Gutendex suchen" auf eine Antwort
+    buchfrage_stellen: int = Field(default=8, ge=1, le=30)    # so viele Stellen nach Bedeutung liest die KI je Frage an ein Buch (BF-151)
     gnd_geduld_s: float = Field(default=45, gt=0)              # die Normdatei braucht zeitweise über 20 s (gemessen BF-146)
     quellen_kontakt: str = ""          # freiwillig: Adresse einer Seite oder Mail im Ausweis der App, manche Quellen erlauben damit mehr
     quellen_hintergrund_tag: int = Field(default=500, ge=1)   # höchstens so viele Anfragen je Quelle und Tag in Hintergrundläufen

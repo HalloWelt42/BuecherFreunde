@@ -1,6 +1,6 @@
 """Das Persönliche je Buch als eigener kleiner Begleiter des Originals in der Kellerwolke (BF-82): Rolle `persoenlich`, Name wie
 das Original mit `.persoenlich.json`. Hier steht die einzige Wahrheit über seine Form. Er trägt je Profil Lesestand,
-Vorlesestelle, Notizen, Markierungen, Etiketten, ob das Buch privat und ob es einem Kind freigegeben ist; nie Volltext oder
+Vorlesestelle, Notizen, Markierungen, Etiketten, Fragen an das Buch (BF-151), ob das Buch privat und ob es einem Kind freigegeben ist; nie Volltext oder
 Umschlag (die stehen im Auszug, ablage/auszug.py). So wird beim Lesen nur ein paar hundert Byte neu geschrieben, nie der Auszug.
 
 Form `buecherfreunde-persoenlich/1`: `{art, buch, hash, profile: {<profil_id>: Persoenliches}}`. Geschrieben vom Auftrag
@@ -78,6 +78,19 @@ class Etikett(BaseModel):
     created_at: str | None = None
 
 
+class Buchfrage(BaseModel):
+    """Eine Zeile in buch_frage; die Belege als JSON wie in der Tabelle."""
+
+    id: str
+    frage: str
+    antwort: str = ""
+    belege: str = "[]"
+    modell: str = ""
+    stand: str = "fertig"
+    grund: str = ""
+    gestellt_am: str | None = None
+
+
 class Persoenliches(BaseModel):
     """Was einem Profil an einem Buch gehört."""
 
@@ -86,12 +99,13 @@ class Persoenliches(BaseModel):
     notizen: list[Notiz] = Field(default_factory=list)
     markierungen: list[Markierung] = Field(default_factory=list)
     etiketten: list[Etikett] = Field(default_factory=list)
+    fragen: list[Buchfrage] = Field(default_factory=list)
     privat: bool = False
     freigegeben: bool = False                 # einem Kind einzeln freigegeben (Kategorien stehen in der Datei der Profile)
 
     @property
     def leer(self) -> bool:
-        return not (self.lesestand or self.vorlesestelle or self.notizen or self.markierungen or self.etiketten or self.privat or self.freigegeben)
+        return not (self.lesestand or self.vorlesestelle or self.notizen or self.markierungen or self.etiketten or self.fragen or self.privat or self.freigegeben)
 
 
 class Begleiter(BaseModel):
@@ -131,6 +145,8 @@ async def sammeln(buch: int) -> dict[str, Persoenliches]:
         von(z["profil_id"]).markierungen.append(Markierung(**_ohne(z, "id", "profil_id", "book_id")))
     for z in await db.fetch_all("SELECT * FROM book_labels WHERE book_id = ? ORDER BY id", (buch,)):
         von(z["profil_id"]).etiketten.append(Etikett(**_ohne(z, "id", "profil_id", "book_id")))
+    for z in await db.fetch_all("SELECT * FROM buch_frage WHERE book_id = ? ORDER BY gestellt_am", (buch,)):
+        von(z["profil_id"]).fragen.append(Buchfrage(**_ohne(z, "profil_id", "book_id")))
     for z in await db.fetch_all("SELECT profil_id FROM buch_privat WHERE book_id = ?", (buch,)):
         von(z["profil_id"]).privat = True
     for z in await db.fetch_all("SELECT profil_id FROM freigabe WHERE art = 'buch' AND ziel_id = ?", (buch,)):

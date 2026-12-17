@@ -58,7 +58,11 @@ def _auszug(text: str) -> str:
     return t[:420].rsplit(" ", 1)[0] + "..." if len(t) > 420 else t
 
 
-async def suchen(frage: str, anzahl: int = 20, buch: int | None = None) -> dict:
+TEXT_HOECHSTENS = 2400                         # so viel Text einer Stelle bekommt, wer ihn ganz braucht (mit_text)
+
+
+async def suchen(frage: str, anzahl: int = 20, buch: int | None = None, mit_text: bool = False) -> dict:
+    """Stellen nach Bedeutung; `mit_text`: jede mit ihrem Text (bis TEXT_HOECHSTENS), etwa für eine Antwort daraus (BF-151)."""
     leer = {"verfuegbar": False, "grund": "", "treffer": []}
     if not settings.fundus_url:
         return leer | {"grund": "Der Fundus ist nicht verbunden"}
@@ -87,7 +91,8 @@ async def suchen(frage: str, anzahl: int = 20, buch: int | None = None) -> dict:
         wert = round(t.get("dicht") or 0, 3)
         treffer.append({"buch_id": nr, "titel": namen[nr]["title"], "autor": namen[nr]["author"], "seite": t.get("dateiseite") or (int(t["seite"]) if (t.get("seite") or "").isdigit() else None),
                         "gedruckt": t.get("gedruckt") or "", "auszug": _auszug(t["text"]), "naehe": "sehr nah" if wert >= SEHR_NAH else "verwandt", "wert": wert,
-                        "deckblatt": angaben[nr].model_dump() if nr in angaben else None})
+                        "deckblatt": angaben[nr].model_dump() if nr in angaben else None}
+                       | ({"text": re.sub(r"\s+", " ", re.sub(r"-\n", "", t["text"] or "")).strip()[:TEXT_HOECHSTENS]} if mit_text else {}))
     return {"verfuegbar": True, "grund": "", "treffer": treffer[:anzahl]}
 
 

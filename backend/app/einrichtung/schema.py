@@ -7,7 +7,7 @@ JETZT = "(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
 
 # je persönlicher Tabelle die Spalte mit dem Buch
 _BUCH = {"user_book_data": "book_id", "book_notes": "book_id", "book_labels": "book_id", "book_highlights": "book_id",
-         "vorlesestelle": "buch_id", "buch_privat": "book_id"}
+         "vorlesestelle": "buch_id", "buch_privat": "book_id", "buch_frage": "book_id"}
 
 
 def _merken(art: str, ziel: str) -> str:

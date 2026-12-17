@@ -58,8 +58,10 @@ def _alte_datenbank(pfad: Path) -> None:
 
 
 def _zahlen(pfad: Path) -> dict[str, int]:
+    """Zeilen je persönlicher Tabelle; eine, die eine alte Datenbank noch nicht kennt (etwa buch_frage), zählt 0."""
     with closing(sqlite3.connect(pfad)) as v:
-        return {f.tabelle: v.execute(f"SELECT COUNT(*) FROM {f.tabelle}").fetchone()[0] for f in PERSOENLICH}
+        da = {z[0] for z in v.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        return {f.tabelle: v.execute(f"SELECT COUNT(*) FROM {f.tabelle}").fetchone()[0] if f.tabelle in da else 0 for f in PERSOENLICH}
 
 
 def _sicherungen(pfad: Path) -> list[Path]:

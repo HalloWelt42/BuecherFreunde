@@ -207,7 +207,7 @@ async def _persoenliches(buch: int, je: dict[str, Persoenliches], abbildung: dic
             v = p.vorlesestelle.model_dump(exclude_none=True)
             await db.execute(f"INSERT OR REPLACE INTO vorlesestelle(profil_id, buch_id, {', '.join(v)}) VALUES (?, ?, {', '.join('?' * len(v))})",
                              (pid, buch, *v.values()))
-        for tabelle, liste in (("book_notes", p.notizen), ("book_highlights", p.markierungen), ("book_labels", p.etiketten)):
+        for tabelle, liste in (("book_notes", p.notizen), ("book_highlights", p.markierungen), ("book_labels", p.etiketten), ("buch_frage", p.fragen)):
             for eintrag in liste:
                 w = eintrag.model_dump(exclude_none=True)
                 await db.execute(f"INSERT INTO {tabelle}(profil_id, book_id, {', '.join(w)}) VALUES (?, ?, {', '.join('?' * len(w))})",

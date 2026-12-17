@@ -57,6 +57,8 @@ async def test_persoenliches_je_profil_im_eigenen_begleiter_der_auszug_bleibt(wo
         await db.execute("INSERT INTO book_notes(profil_id, book_id, content) VALUES (?, ?, ?)", (ich, buch, f"Notiz {n}"))
     await db.execute("INSERT INTO book_highlights(profil_id, book_id, cfi_range, text_snippet) VALUES (?, ?, 'epubcfi(/6/2)', 'markiert')", (ich, buch))
     await db.execute("INSERT INTO book_labels(profil_id, book_id, name) VALUES (?, ?, 'Probe')", (ich, buch))
+    await db.execute("INSERT INTO buch_frage(id, profil_id, book_id, frage, antwort, stand) VALUES ('00000000-0000-4000-8000-000000000001', ?, ?, "
+                     "'Worum geht es?', 'Um Proben [1].', 'fertig')", (ich, buch))       # BF-151: Fragen an das Buch reisen mit
     await db.execute("INSERT INTO user_book_data(profil_id, book_id, reading_position) VALUES (?, ?, 'percent:40')", (KIND, buch))
     await db.execute("INSERT INTO freigabe(profil_id, art, ziel_id) VALUES (?, 'buch', ?)", (KIND, buch))
     await db.commit()
@@ -67,6 +69,7 @@ async def test_persoenliches_je_profil_im_eigenen_begleiter_der_auszug_bleibt(wo
     assert (b.art, b.buch, b.hash) == ("buecherfreunde-persoenlich/1", buch, "a" * 64)
     assert [n.content for n in b.profile[ich].notizen] == ["Notiz 0", "Notiz 1", "Notiz 2"]
     assert b.profile[ich].markierungen[0].text_snippet == "markiert" and b.profile[ich].etiketten[0].name == "Probe"
+    assert [(f.frage, f.antwort) for f in b.profile[ich].fragen] == [("Worum geht es?", "Um Proben [1].")]
     assert b.profile[KIND].lesestand.reading_position == "percent:40" and b.profile[KIND].freigegeben
     assert _begleiter(wolke, knoten)["name"] == f"Probeband [{buch}].persoenlich.json"
     assert [r for r, _ in wolke.geschrieben] == ["persoenlich"], "kein Auszug geschrieben"

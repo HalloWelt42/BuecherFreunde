@@ -656,3 +656,25 @@ export interface Jahrgaenge {
   ohne_jahr: number[];
   fehlend: number;
 }
+
+/** Eine Stelle, auf die sich eine Antwort stützt (BF-151); `nr` steht im Text der Antwort in eckigen Klammern */
+export interface Beleg {
+  nr: number;
+  seite: number | null;
+  gedruckt: string;
+  auszug: string;
+  naehe: string;
+}
+
+/** Eine Frage an ein Buch mit Antwort und Belegen; bleibt, bis das Profil sie löscht (BF-151) */
+export interface Buchfrage {
+  id: string;
+  book_id: number;
+  frage: string;
+  antwort: string;
+  belege: Beleg[];
+  modell: string;
+  stand: "laeuft" | "fertig" | "fehler";
+  grund: string;
+  gestellt_am: string;
+}

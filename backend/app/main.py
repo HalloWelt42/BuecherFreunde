@@ -41,6 +41,8 @@ from backend.app.api.luecken import router as luecken_router
 from backend.app.api.material import router as material_router, stand_router as material_stand_router
 from backend.app.api.neubau import router as neubau_router
 from backend.app.api.notes import router as notes_router
+from backend.app.api.buchfragen import router as buchfragen_router
+from backend.app.buchfragen import dienst as buchfragen
 from backend.app.api.uebersetzung import router as uebersetzung_router
 from backend.app.api.user_data import router as user_data_router
 from backend.app.api.vorlesen import router as vorlesen_router
@@ -143,6 +145,7 @@ async def lifespan(app: FastAPI):
     for auftrag in einrichtung_auftraege().values():  # Prüfung, Neuaufbau, Kopieren gehen nach einem Neustart weiter (BF-82)
         await auftrag.nach_neustart()
     await zeitschrift_einordnen()                     # Hefte im Bestand in ihre Zeitschrift (BF-131)
+    await buchfragen.nach_neustart()                  # Fragen an ein Buch, die beim Beenden liefen (BF-151)
     await glaetten_lauf.anstossen()                   # Titel und Autor neuer und noch nicht geglätteter Bücher (BF-130)
     await umbenennen.anstossen()                      # Dateinamen in der Kellerwolke, die nicht mehr zu Titel und Autor passen (BF-129)
     im_hintergrund = [asyncio.create_task(pflege.laufen()), asyncio.create_task(eingangsordner.laufen()), asyncio.create_task(nachschlagen.vorwaermen())]
@@ -223,6 +226,7 @@ app.include_router(material_router)
 app.include_router(material_stand_router)
 app.include_router(metadata_router)
 app.include_router(notes_router)
+app.include_router(buchfragen_router)
 app.include_router(search_router)
 app.include_router(uebersetzung_router)
 app.include_router(user_data_router)

@@ -558,6 +558,14 @@ CREATE TABLE IF NOT EXISTS luecke_ausgeblendet (     -- Platzhalter, die jemand 
     am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     PRIMARY KEY (sammlung_id, sprache, nummer)
 );
+-- Anweisung für Fragen an ein Buch (BF-151, buchfragen/dienst.py); in den Einstellungen pflegbar, hier nur die erste Fassung
+INSERT OR IGNORE INTO ai_prompts (schluessel, name, beschreibung, system_prompt, temperatur, max_tokens) VALUES (
+    'buchfrage', 'Frage an ein Buch', 'Beantwortet eine Frage aus Stellen des Buchs, die die Suche nach Bedeutung fand, mit Belegen.',
+    'Du beantwortest Fragen zu einem Buch. Du bekommst die Frage und nummerierte Stellen aus diesem Buch.
+Antworte auf Deutsch, klar und knapp, und nur mit dem, was in den Stellen steht.
+Belege jede Aussage mit der Nummer ihrer Stelle in eckigen Klammern, etwa [2] oder [1][3].
+Steht die Antwort nicht in den Stellen, sag das in einem Satz und nenne, was die Stellen stattdessen hergeben.
+Keine Einleitung, keine Überschrift, keine erfundenen Angaben.', 0.2, 900);
 """
 
 # Indizes über Spalten aus NEUBAU_SPALTEN: erst, wenn es die Spalten gibt

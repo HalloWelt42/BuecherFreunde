@@ -103,6 +103,18 @@ class Form:
 
 
 PERSOENLICH: tuple[Form, ...] = (
+    Form("buch_frage", (                             # BF-151: Fragen an ein Buch mit Antwort und Belegen, bis das Profil sie löscht
+        "id TEXT PRIMARY KEY",                       # UUID
+        PROFIL,
+        "book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE",
+        "frage TEXT NOT NULL",
+        "antwort TEXT NOT NULL DEFAULT ''",
+        "belege TEXT NOT NULL DEFAULT '[]'",         # JSON: buchfragen/modelle.py Beleg, in der Folge ihrer Nummern
+        "modell TEXT NOT NULL DEFAULT ''",
+        "stand TEXT NOT NULL DEFAULT 'laeuft'",      # laeuft, fertig, fehler
+        "grund TEXT NOT NULL DEFAULT ''",            # bei fehler: warum, in Klartext
+        f"gestellt_am TEXT NOT NULL DEFAULT {JETZT}",
+    ), indizes=("CREATE INDEX IF NOT EXISTS idx_buch_frage ON buch_frage(profil_id, book_id)",)),
     Form("user_book_data", (
         PROFIL,
         "book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE",
