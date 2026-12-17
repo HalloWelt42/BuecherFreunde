@@ -177,7 +177,8 @@ async def test_abgleich_uebernimmt_sicheres_und_fragt_beim_naechsten_mal_nicht_m
     quellen.setze("commons.wikimedia.org", antwort(b"kein bild" * 200))
     e = await _abgleich(client)
     assert [x["typ"] for x in e] == ["start", "suche", "gefunden", "fertig"] and e[2]["uebernommen"] and e[3]["gefunden"] == 1
-    assert (await client.get(f"/api/authors/{nr}")).json()["wikidata_id"] == "Q900000101"
+    autor = (await client.get(f"/api/authors/{nr}")).json()
+    assert (autor["wikidata_id"], autor["name"]) == ("Q900000101", "Erika Beispiel"), "den Namen tragen die Bücher (BF-146)"
     assert (await _abgleich(client))[0]["gesamt"] == 0
     assert (await autoren_hintergrund()) > 0
 

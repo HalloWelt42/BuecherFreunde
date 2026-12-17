@@ -135,12 +135,10 @@ async def uebernehmen(autor: int, felder: Mapping[str, Any]) -> Uebernahme:
 
 
 async def sicher_uebernehmen(autor: int, felder: Mapping[str, Any]) -> str:
-    """Für den Abgleich: übernimmt, ohne einen längeren Namen zu kürzen; nennt den Grund, wenn nicht."""
+    """Für den Abgleich: übernimmt alles außer dem Namen; nennt den Grund, wenn nicht. Den Namen tragen die Bücher (das
+    Autorenfeld ist die eine Wahrheit, BF-146); der Lexikon-Name ist oft ein anderer, etwa der bürgerliche hinter einem Pseudonym."""
     if da := await doppel(autor, felder):
         return f"Diesen Eintrag hat schon {da['name']}"
-    bisher = await db.fetch_one("SELECT name FROM authors WHERE id = ?", (autor,))
-    neu = {k: w for k, w in felder.items() if w}
-    if bisher and len(neu.get("name", "")) <= len(bisher["name"]):
-        neu.pop("name", None)
+    neu = {k: w for k, w in felder.items() if w and k != "name"}
     await uebernehmen(autor, neu)
     return ""
