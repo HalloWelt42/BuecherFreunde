@@ -102,3 +102,15 @@ def test_schreibweise_der_mehrheit_und_initiale():
     assert glaetten("T", "F Beispiel", "", bekannte, schreibweisen).autor == "F Beispiel"
     zwei = {**bekannte, normiert("Emil Beispiel"): 3}
     assert glaetten("T", "E Beispiel", "", zwei, schreibweisen).autor == "E Beispiel"      # zwei passen: bleibt
+
+
+def test_namensfolge_drei_woerter_und_gleichstand():
+    """BF-146: "Muster Erika Maria" wird "Erika Maria Muster"; bei gleich vielen Büchern entscheidet, welches Wort sonst vorn steht."""
+    from backend.app.angabenpflege.regeln import namensfolge
+    from backend.app.services.sammlungsfinder import normiert
+    bekannte = {normiert("Erika Maria Muster"): 4, normiert("Muster Erika Maria"): 1}
+    assert namensfolge("Muster Erika Maria", bekannte) == "Erika Maria Muster"
+    gleich = {normiert("Probe Lena"): 1, normiert("Lena Probe"): 1, normiert("Lena Beispiel"): 3, normiert("Lena Muster"): 2}
+    assert namensfolge("Probe Lena", gleich) == "Lena Probe"
+    assert namensfolge("Lena Probe", gleich) == "Lena Probe"
+    assert autor_glatt("www.beispiel-seite.de") == "" and autor_glatt("Beispiel.com") == ""

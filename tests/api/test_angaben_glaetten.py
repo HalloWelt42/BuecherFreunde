@@ -46,3 +46,18 @@ async def test_ausreisser_in_sammlung(test_db, monkeypatch):
     z = await test_db.fetch_one("SELECT sammlung_id, band_nummer FROM books WHERE id = ?", (a,))
     assert (z["sammlung_id"], z["band_nummer"]) == (c.lastrowid, "24")
     await glaetten_lauf.stoppen()
+
+
+async def test_verknuepfung_folgt_dem_feld(test_db):
+    """BF-146: ein Buch ohne verknüpfte Autoren wird verknüpft, auch von Hand bearbeitet; ein alter Anzeigename mit gleichem
+    Schlüssel ("Erika Muster\\") nimmt die Form des Buchs an."""
+    await test_db.execute("INSERT INTO authors (name, slug) VALUES ('Erika Muster\\', 'erika-muster')")
+    a = await buch_erstellen(test_db, hash="v1", title="Ein Titel", author="Erika Muster")
+    await test_db.execute("UPDATE books SET manuell_bearbeitet = 1 WHERE id = ?", (a,))
+    await test_db.execute("DELETE FROM book_authors WHERE book_id = ?", (a,))
+    await test_db.commit()
+    await glaetten_lauf.anstossen()
+    await glaetten_lauf.warten()
+    z = await test_db.fetch_all("SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = ?", (a,))
+    assert [r["name"] for r in z] == ["Erika Muster"]
+    await glaetten_lauf.stoppen()

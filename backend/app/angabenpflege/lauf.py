@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 
 from backend.app.ablage.umbenennen import umbenennen
 from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, glaetten, zugehoerigkeit
-from backend.app.annahme.eintragen import autoren_verknuepfen
+from backend.app.annahme.eintragen import autoren_verknuepfen, verknuepft
 from backend.app.core.config import settings
 from backend.app.core.database import db
 from backend.app.einrichtung.auftrag import Auftrag
@@ -129,6 +129,10 @@ class Glaetten(Auftrag):
                     if g.autor != (z["author"] or ""):
                         await autoren_verknuepfen(z["id"], g.autor)
                     gruende = ", ".join([x for x in [gruende, *g.gruende] if x])
+            feld = (await db.fetch_one("SELECT author FROM books WHERE id = ?", (z["id"],)))["author"] or ""
+            if not await verknuepft(z["id"], feld):         # auch von Hand bearbeitete: die Verknüpfung folgt dem Feld
+                await autoren_verknuepfen(z["id"], feld)
+                gruende = ", ".join([x for x in [gruende, "Autoren verknüpft"] if x])
             alt = await db.fetch_one("SELECT gruende FROM angaben_geglaettet WHERE buch_id = ?", (z["id"],))
             gruende = ", ".join(dict.fromkeys(g for g in ((alt["gruende"] if alt else "") + ", " + gruende).split(", ") if g))
             await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende, regelstand) VALUES (?, ?, ?)", (z["id"], gruende, REGELSTAND))

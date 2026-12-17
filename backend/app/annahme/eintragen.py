@@ -29,8 +29,18 @@ async def autoren_verknuepfen(buch: int, autor: str) -> None:
             if not slug:
                 continue
             await db.execute("INSERT OR IGNORE INTO authors (name, slug) VALUES (?, ?)", (name, slug))
-            a = await db.fetch_one("SELECT id FROM authors WHERE slug = ?", (slug,))
+            a = await db.fetch_one("SELECT id, name FROM authors WHERE slug = ?", (slug,))
+            if a["name"] != name:                       # gleicher Schlüssel: der Name im Buch ist die geglättete Form (BF-146)
+                await db.execute("UPDATE authors SET name = ? WHERE id = ?", (name, a["id"]))
             await db.execute("INSERT OR IGNORE INTO book_authors (book_id, author_id, sort_order) VALUES (?, ?, ?)", (buch, a["id"], stelle))
+
+
+async def verknuepft(buch: int, autor: str) -> bool:
+    """Sind die Autoren des Buchs genau die seines Autorenfelds?"""
+    soll = [n for n in zerlegen(autor) if len(n) > 1]
+    ist = [z["name"] for z in await db.fetch_all("""SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id
+                                                   WHERE ba.book_id = ? ORDER BY ba.sort_order""", (buch,))]
+    return ist == soll
 
 
 async def eintragen(file_hash: str, dateiname: str, groesse: int, e: Ergebnis) -> int:

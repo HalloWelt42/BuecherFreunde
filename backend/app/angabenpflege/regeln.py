@@ -29,12 +29,12 @@ PLATZHALTER = frozenset({"authors_sort", "author_sort", "unbekannt", "unknown", 
                          "unbekannter autor", "any"})
 _FUSSNOTE = re.compile(r"(?<=[^\W\d_])[\d*\u2020\u2021]+(?=\s|$)")     # "Muster1", "Probe*2", "Name\u2020"
 _REST = re.compile(r"^\W*(?:=\d+=|and\s+|und\s+)|\(\d+\)|(?:\s+\d{1,2})+$|[\\\s]+$")   # "=1=", "and ", "(001)", " 1 3", "\\"
-_KEIN_NAME = re.compile(r"[@$:/\\]|https?|\d|\b(?:Inc|GmbH|Verlag|Build|Revision|Systems?)\b", re.I)
+_KEIN_NAME = re.compile(r"[@$:/\\]|https?|www\.|\w\.(?:com|de|net|org|edu|io|html?)\b|\d|\b(?:Inc|GmbH|Verlag|Build|Revision|Systems?)\b", re.I)
 KUERZESTER_NAME = 4                         # so viele Zeichen hat ein Name mindestens, der allein steht
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 7                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 8                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -191,10 +191,20 @@ def namensfolge(name: str, bekannte: Bekannte) -> str:
     if "," in name:
         return ", ".join(namensfolge(t.strip(), bekannte) for t in name.split(","))
     w = name.split()
-    umgekehrt = " ".join(reversed(w))
-    if len(w) in (2, 3) and bekannte.get(normiert(umgekehrt), 0) > bekannte.get(normiert(name), 0):
-        return umgekehrt
+    if len(w) not in (2, 3):
+        return name
+    hier = bekannte.get(normiert(name), 0)
+    for anders in (" ".join(w[1:] + w[:1]), " ".join(reversed(w))):       # "Muster Erika Maria" und "Muster Erika"
+        dort = bekannte.get(normiert(anders), 0)
+        if dort > hier or (dort and dort == hier and _vorname(anders, bekannte) > _vorname(name, bekannte)):
+            return anders
     return name
+
+
+def _vorname(name: str, bekannte: Bekannte) -> int:
+    """Wie oft das erste Wort bei anderen bekannten Namen vorn steht: bei Gleichstand der Bücher der Hinweis auf die Folge."""
+    erstes = normiert(name).split()[0]
+    return sum(1 for b in bekannte if len(b.split()) > 1 and b.split()[0] == erstes)
 
 
 def vertauscht(titel: str, autor: str, bekannte: Bekannte) -> bool:
