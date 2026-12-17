@@ -35,7 +35,7 @@ KUERZESTER_NAME = 4                         # so viele Zeichen hat ein Name mind
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 9                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 10                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -187,8 +187,8 @@ def schreibweise(name: str, bekannte: Bekannte, schreibweisen: Schreibweisen) ->
         passend = [b for b in bekannte if len(b.split()) == 2 and b.split()[1] == w[1] and len(b.split()[0]) > 1 and b[0] == w[0]]
         if len(passend) == 1:
             k = passend[0]
-    elif len(w) == 1 and k not in bekannte:                           # nur der Nachname ("Mustré"): der eine bekannte Autor
-        passend = [b for b in bekannte if len(b.split()) > 1 and b.split()[-1] == k]
+    elif len(w) == 1:                                                 # nur der Nachname ("Mustré"): der eine Autor dieses Namens
+        passend = [b for b in schreibweisen if len(b.split()) > 1 and b.split()[-1] == k]
         if len(passend) == 1:
             k = passend[0]
     return schreibweisen.get(k, name)

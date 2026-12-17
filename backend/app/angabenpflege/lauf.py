@@ -10,7 +10,7 @@ import logging
 from collections import Counter, defaultdict
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, glaetten, zugehoerigkeit
+from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, autor_glatt, glaetten, zugehoerigkeit
 from backend.app.annahme.eintragen import autoren_verknuepfen, verknuepft
 from backend.app.core.config import settings
 from backend.app.core.database import db
@@ -124,6 +124,9 @@ class Glaetten(Auftrag):
                                  (zu.sammlung, zu.band, zu.band, z["id"]))
                 logger.info("Buch %s in Sammlung %s (%s)", z["id"], zu.sammlung, ", ".join(zu.merkmale))
                 gruende = "In Sammlung"
+            if z["manuell_bearbeitet"] and autor_glatt(z["author"] or "") == "" and (z["author"] or "").strip():
+                await db.execute("UPDATE books SET author = '' WHERE id = ?", (z["id"],))   # ein Platzhalter ist keine Entscheidung
+                gruende = ", ".join([x for x in [gruende, "Platzhalter als Autor entfernt"] if x])
             if not z["manuell_bearbeitet"]:
                 if (g.titel, g.autor) != (z["title"] or "", z["author"] or "") and g.titel.strip():
                     await db.execute("UPDATE books SET title = ?, author = ?, updated_at = datetime('now') WHERE id = ?", (g.titel, g.autor, z["id"]))

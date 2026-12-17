@@ -61,3 +61,16 @@ async def test_verknuepfung_folgt_dem_feld(test_db):
     z = await test_db.fetch_all("SELECT a.name FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = ?", (a,))
     assert [r["name"] for r in z] == ["Erika Muster"]
     await glaetten_lauf.stoppen()
+
+
+async def test_platzhalter_auch_bei_hand_bearbeitet(test_db):
+    """BF-146: "Unbekannt" fällt auch bei einem von Hand bearbeiteten Buch weg; ein echter Name bleibt dort."""
+    a = await buch_erstellen(test_db, hash="p1", title="Ein Titel", author="Unbekannt")
+    b = await buch_erstellen(test_db, hash="p2", title="Noch einer", author="Muster, Erika")
+    await test_db.execute("UPDATE books SET manuell_bearbeitet = 1 WHERE id IN (?, ?)", (a, b))
+    await test_db.commit()
+    await glaetten_lauf.anstossen()
+    await glaetten_lauf.warten()
+    z = {r["id"]: r["author"] for r in await test_db.fetch_all("SELECT id, author FROM books")}
+    assert z[a] == "" and z[b] == "Muster, Erika"
+    await glaetten_lauf.stoppen()
