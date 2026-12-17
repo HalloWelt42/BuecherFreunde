@@ -224,7 +224,7 @@ async def list_books(
     jahr_von: int | None = Query(None, ge=LEBENSJAHR_AB, le=JAHR_BIS, description="Erscheinungsjahr ab"),
     jahr_bis: int | None = Query(None, ge=LEBENSJAHR_AB, le=JAHR_BIS, description="Erscheinungsjahr bis"),
     suche: str | None = Query(None, description="Schnellfilter: jedes Wort in Titel, Autor, ISBN oder Etikett"),
-    sortierung: str = Query("titel", description="Sortierung: titel, autor, datum, bewertung, groesse, jahr, verlag, band"),
+    sortierung: str = Query("titel", description="Sortierung: titel, autor, datum, bewertung, groesse, jahr, verlag, band, sammlung"),
     richtung: str = Query("asc", description="Sortierrichtung: asc, desc"),
     zusammenfassen: bool = Query(False, description="Große Sammlungen als ein Eintrag (BF-66)"),
 ):

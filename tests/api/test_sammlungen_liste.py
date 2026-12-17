@@ -182,3 +182,19 @@ async def test_filter_ohne_sammlung_und_nicht_im_regal(client, test_db):
     assert await titel(nicht_kategorie=regal) == ["Frei"]
     assert await titel(nicht_kategorie=regal, ohne_sammlung="true", suche="frei") == ["Frei"]
     assert (await client.get("/api/books", params={"nicht_kategorie": 0})).status_code == 422
+
+
+async def test_nach_sammlung_je_kategorie(client, test_db):
+    """BF-147: "Kategorie - Reihe" stellt Reihen nebeneinander, auch unter anderem Autor; lose Bücher der Kategorie dahinter."""
+    garten = await sammlung_erstellen(test_db, name="Erna Beispiel - Gartenreihe")
+    meer = await sammlung_erstellen(test_db, name="Erna Beispiel - Meerreihe")
+    deck = await sammlung_erstellen(test_db, name="Erna Beispiel - Deckname")
+    await buch(test_db, "Blaues Meer", sammlung=meer, band="2")
+    await buch(test_db, "Graues Meer", sammlung=meer, band="1")
+    await buch(test_db, "Grünes Tal", sammlung=garten, band="1")
+    await buch(test_db, "Geheim", autor="Zora Probe", sammlung=deck, band="1")
+    await buch(test_db, "Einzelroman")
+    await buch(test_db, "Anderes", autor="Anton Anders")
+    await grenze(client, 2)
+    d = await liste(client, sortierung="sammlung", richtung="asc")
+    assert folge(d) == ["Anderes", "Geheim", "Grünes Tal", "[Erna Beispiel - Meerreihe]", "Einzelroman"]

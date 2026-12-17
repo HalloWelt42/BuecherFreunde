@@ -143,3 +143,13 @@ def test_zugehoerigkeit_ueber_bandtitel():
     assert zugehoerigkeit("Blaues Meer - Roman", "Erika Muster", "", "", [reihe]).band == "2"
     assert zugehoerigkeit("Blaues Meer", "Paul Probe", "", "", [reihe]) is None, "anderer Autor"
     assert zugehoerigkeit("Rotes Haus", "Erika Muster", "", "", [reihe]) is None, "unbekannter Band"
+
+
+def test_sammlungsname_mit_kategorie():
+    """BF-147: "Kategorie - Reihe" im Namen einer Sammlung; erfundene Namen."""
+    from backend.app.luecken.dienst import reihenname
+    from backend.app.services.sammlungsname import kategorie, reihe
+    assert (kategorie("Erna Beispiel - Gartenreihe"), reihe("Erna Beispiel - Gartenreihe")) == ("Erna Beispiel", "Gartenreihe")
+    assert (kategorie("Sternenfahrer"), reihe("Sternenfahrer")) == ("", "Sternenfahrer")
+    assert reihe("Garten-Reihe") == "Garten-Reihe"
+    assert reihenname([], "Erna Beispiel - Gartenreihe") == "Gartenreihe"

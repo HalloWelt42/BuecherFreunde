@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from backend.app.core.database import db
 from backend.app.models.book import BESONDERES, Werkart
+from backend.app.services.sammlungsname import KATEGORIE_TRENNER
 
 STAPEL = 3                                      # so viele Umschläge zeigt ein Sammlungseintrag
 
@@ -51,6 +52,22 @@ def bandfolge(spalte: str) -> tuple[Teil, ...]:
 AUSGABENFOLGE = (Teil("b.ausgabe_jahr"), Teil("b.sonderheft", fest="ASC"), Teil("(b.ausgabe_nr IS NULL)", fest="ASC"), Teil("b.ausgabe_nr"))
 BANDFOLGE = AUSGABENFOLGE + bandfolge("b.band_nummer")
 
+# Nach Sammlung (BF-147): je Kategorie ihre Sammlungen nebeneinander, nach Namen, darin in Bandfolge, die Bücher ohne Sammlung
+# dahinter. Die Kategorie steht im Namen vor KATEGORIE_TRENNER ("Nina Beispiel - Insel-Saga"), sonst gilt der Autor; ein Buch
+# ohne Sammlung gehört zur Kategorie seines Autors (services/sammlungsname.py). Eine reine Ansicht, die Teile vor der
+# Bandfolge gelten auch für einen Sammlungseintrag (_schluessel_der_sammlung).
+
+
+def kategorie(name: str, sonst: str) -> str:
+    """SQL: der Teil von `name` vor dem Trenner, ohne Trenner `sonst`."""
+    stelle = f"instr({name}, '{KATEGORIE_TRENNER}')"
+    return f"CASE WHEN {stelle} > 0 THEN substr({name}, 1, {stelle} - 1) ELSE {sonst} END"
+
+
+BUCHKATEGORIE = f"COALESCE((SELECT {kategorie('c.name', 'NULL')} FROM collections c WHERE c.id = b.sammlung_id), b.author)"
+SAMMLUNGSNAME = "COALESCE((SELECT c.name FROM collections c WHERE c.id = b.sammlung_id), '')"
+SAMMLUNGSFOLGE = (Teil(BUCHKATEGORIE, text=True), Teil("(b.sammlung_id IS NULL)", fest="ASC"), Teil(SAMMLUNGSNAME, text=True), *BANDFOLGE)
+
 SORTIERUNGEN: dict[str, tuple[Teil, ...]] = {
     "titel": (Teil("b.title", text=True),),
     "autor": (Teil("b.author", text=True),),
@@ -60,6 +77,7 @@ SORTIERUNGEN: dict[str, tuple[Teil, ...]] = {
     "verlag": (Teil("b.publisher", text=True),),
     "bewertung": (Teil("COALESCE(ud_sort.rating, 0)"),),
     "band": BANDFOLGE,
+    "sammlung": SAMMLUNGSFOLGE,
 }
 VORGABE = "titel"
 
@@ -142,6 +160,8 @@ def _schluessel_der_sammlung(o: Ordnung) -> list[str]:
         return ["(SELECT MAX(x.created_at) FROM gefiltert x WHERE x.sammlung_id = c.id)"]
     if o.name == "autor":
         return [HAEUFIGSTER_AUTOR]
+    if o.name == "sammlung":
+        return [kategorie("c.name", HAEUFIGSTER_AUTOR), "0", "c.name", *[f"e.k{i}" for i in range(3, len(o.teile))]]
     return [f"e.k{i}" for i in range(len(o.teile))]
 
 

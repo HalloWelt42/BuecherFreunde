@@ -9,7 +9,7 @@
   import { eintragsschluessel } from "../../lib/stand/eintraege";
   import type { Buch, Eintrag, Sammlungseintrag } from "../../lib/typen";
   import Grossbild from "./Grossbild.svelte";
-  import { baende, sammlungshinweis, sammlungsweg } from "./sammlungseintrag";
+  import { baende, sammlungshinweis, sammlungsweg, schildname } from "./sammlungseintrag";
   import Stapel from "./Stapel.svelte";
   import { beimKlick } from "./oeffnen";
   import { kontext } from "../../lib/stand/kontextmenue.svelte";
@@ -39,7 +39,7 @@
 {#snippet sammlungszeile(s: Sammlungseintrag)}
   <a class="zeile mehr" data-sammlung={s.id} href={sammlungsweg(s.id)} title={sammlungshinweis(s)} draggable="false">
     <span class="bild"><Stapel sammlung={s} /></span>
-    <span class="text"><b>{s.name}</b><br />{s.autor}<br /><span class="leise">Sammlung, {baende(s.anzahl)}</span></span>
+    <span class="text"><b>{schildname(s)}</b><br />{s.autor}<br /><span class="leise">Sammlung, {baende(s.anzahl)}</span></span>
     <span class="zeichen-rechts"></span>
   </a>
 {/snippet}

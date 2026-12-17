@@ -6,9 +6,15 @@ export const sammlungsweg = (id: number): string => `/collection/${id}`;
 
 export const baende = (n: number): string => anzahl(n, "Band", "Bände");
 
+/** Der Name auf dem Schild: "Nina Beispiel - Insel-Saga" ohne die Kategorie, wenn sie schon als Autor dasteht (BF-147) */
+export function schildname(s: Sammlungseintrag): string {
+  const vorn = `${s.autor} - `;
+  return s.autor && s.name.startsWith(vorn) ? s.name.slice(vorn.length) : s.name;
+}
+
 /** Hinweis und Beschriftung: alles, was das Schild zeigt, in einer Zeile je Angabe */
 export function sammlungshinweis(s: Sammlungseintrag): string {
-  return ["Sammlung", s.name, s.autor, baende(s.anzahl)].filter(Boolean).join("\n");
+  return ["Sammlung", schildname(s), s.autor, baende(s.anzahl)].filter(Boolean).join("\n");
 }
 
 /** Lagen im Stapel wie im Entwurf: das erste Buch vorn, das zweite ganz hinten, das dritte dazwischen */

@@ -17,6 +17,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import db
 from backend.app.einrichtung.auftrag import Auftrag
 from backend.app.einrichtung.modelle import Teil
+from backend.app.services import sammlungsname
 from backend.app.services.sammlungsfinder import normiert
 from backend.app.services.storage import load_fulltext
 
@@ -68,7 +69,7 @@ async def sammlungsbilder() -> list[Sammlungsbild]:
                    for x in (z["author"] or "").split(",") if normiert(x)}
         baende = {bandtitel(z["titel"]): str(z["nummer"]) for z in await db.fetch_all(
             "SELECT titel, nummer FROM reihe_band WHERE sammlung_id = ? ORDER BY nummer DESC", (s["id"],)) if bandtitel(z["titel"])}
-        aus.append(Sammlungsbild(id=s["id"], name=s["name"], autoren=autoren, baende=baende))
+        aus.append(Sammlungsbild(id=s["id"], name=sammlungsname.reihe(s["name"]), autoren=autoren, baende=baende))
     return aus
 
 
