@@ -372,6 +372,10 @@ export interface Sammlungseintrag {
   /** Bücher der Sammlung */
   anzahl: number;
   autor: string;
+  /** Steht für eine ganze Kategorie mehrerer Sammlungen ("Nina Beispiel", BF-152), sonst leer */
+  kategorie: string;
+  /** So viele Sammlungen fasst der Eintrag */
+  sammlungen: number;
   /** Bis drei Bücher für den Stapel, das vorderste zuerst */
   umschlaege: Buch[];
 }

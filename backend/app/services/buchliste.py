@@ -118,12 +118,27 @@ def ordnung(sortierung: str, richtung: str, profil_id: str = "") -> Ordnung:
 BANDORDNUNG = Ordnung("band", BANDFOLGE, "ASC")
 
 
+def gruppe(buendeln: bool) -> str:
+    """SQL: wozu ein Buch (`b`) in der zusammengefassten Liste gehört; NULL ohne Sammlung. Gebündelt (BF-152) steht eine
+    Kategorie mit mehreren Sammlungen ("Nina Beispiel | ...") als ein Eintrag da ('k:Nina Beispiel'), sonst jede Sammlung
+    für sich ('c:13'). Ohne Bündeln, etwa im Filter einer Kategorie, ist jede Sammlung ein Eintrag."""
+    einzeln = "'c:' || b.sammlung_id"
+    if not buendeln:
+        return f"CASE WHEN b.sammlung_id IS NULL THEN NULL ELSE {einzeln} END"
+    kat, kat2 = kategorie("c.name", "''"), kategorie("c2.name", "''")
+    return f"""(CASE WHEN b.sammlung_id IS NULL THEN NULL ELSE COALESCE(
+                  (SELECT 'k:' || {kat} FROM collections c WHERE c.id = b.sammlung_id AND {kat} <> ''
+                     AND (SELECT COUNT(*) FROM collections c2 WHERE {kat2} = {kat}) >= 2), {einzeln}) END)"""
+
+
 class Eintrag(BaseModel):
-    """Ein Eintrag der zusammengefassten Liste: ein Buch oder eine Sammlung."""
+    """Ein Eintrag der zusammengefassten Liste: ein Buch, eine Sammlung oder eine Kategorie mehrerer Sammlungen."""
 
     art: Literal["buch", "sammlung"]
-    nr: int                                     # Buch oder Sammlung
-    name: str = ""                              # Sammlung: ihr Name
+    nr: int                                     # Buch oder Sammlung (bei einer Kategorie die ihres ersten Buchs)
+    kategorie: str = ""                         # gebündelte Kategorie (BF-152), sonst leer
+    sammlungen: int = 0                         # Sammlungen darin unter dem Filter
+    name: str = ""                              # Sammlung: ihr Name, Kategorie: ihr Name
     anzahl: int = 0                             # Sammlung: ihre Bücher unter dem Filter
     autor: str = ""                             # Sammlung: ihr häufigster Autor unter dem Filter
 
@@ -138,71 +153,82 @@ class Zahlen(BaseModel):
         return self.buecher - self.in_sammlungen + self.sammlungen
 
 
-def _vorab(where: str, o: Ordnung) -> str:
-    """Die gefilterten Bücher mit ihrem Sortierschlüssel (k0, k1, ...) und die Sammlungen, die zusammengefasst werden."""
+def _vorab(where: str, o: Ordnung, buendeln: bool) -> str:
+    """Die gefilterten Bücher mit Gruppe und Sortierschlüssel (k0, k1, ...) und die Gruppen, die zusammengefasst werden."""
     schluessel = ", ".join(f"{t.ausdruck} AS k{i}" for i, t in enumerate(o.teile))
-    return f"""gefiltert AS (SELECT b.id, b.sammlung_id, b.title, b.author, b.created_at, {schluessel}
+    return f"""gefiltert AS (SELECT b.id, b.sammlung_id, {gruppe(buendeln)} AS gruppe, b.title, b.author, b.created_at, {schluessel}
                              FROM books b {o.verbindung} WHERE {where}),
-               gruppen AS (SELECT sammlung_id AS id, COUNT(*) AS n FROM gefiltert WHERE sammlung_id IS NOT NULL
-                           GROUP BY sammlung_id HAVING COUNT(*) >= ?)"""
+               gruppen AS (SELECT gruppe, COUNT(*) AS n, COUNT(DISTINCT sammlung_id) AS s FROM gefiltert WHERE gruppe IS NOT NULL
+                           GROUP BY gruppe HAVING COUNT(*) >= ?)"""
 
 
-# der häufigste Autor einer Sammlung unter dem Filter; ein leerer Autor nur, wenn keiner dasteht
-HAEUFIGSTER_AUTOR = """(SELECT x.author FROM gefiltert x WHERE x.sammlung_id = c.id GROUP BY x.author
+# der häufigste Autor einer Gruppe unter dem Filter; ein leerer Autor nur, wenn keiner dasteht
+HAEUFIGSTER_AUTOR = """(SELECT x.author FROM gefiltert x WHERE x.gruppe = e.gruppe GROUP BY x.author
                         ORDER BY x.author = '', COUNT(*) DESC, x.author COLLATE NOCASE LIMIT 1)"""
+# der Name des Eintrags: eine Kategorie heißt wie sie, eine Sammlung wie sie
+EINTRAGSNAME = "CASE WHEN e.gruppe LIKE 'k:%' THEN substr(e.gruppe, 3) ELSE c.name END"
 
 
 def _schluessel_der_sammlung(o: Ordnung) -> list[str]:
     """Der Sortierschlüssel eines Sammlungseintrags, je Teil; `e` ist ihr erstes Buch in der Ordnung."""
     if o.name == "titel":
-        return ["c.name"]
+        return [EINTRAGSNAME]
     if o.name == "datum":
-        return ["(SELECT MAX(x.created_at) FROM gefiltert x WHERE x.sammlung_id = c.id)"]
+        return ["(SELECT MAX(x.created_at) FROM gefiltert x WHERE x.gruppe = e.gruppe)"]
     if o.name == "autor":
         return [HAEUFIGSTER_AUTOR]
     if o.name == "sammlung":
-        return [kategorie("c.name", HAEUFIGSTER_AUTOR), "0", "c.name", *[f"e.k{i}" for i in range(3, len(o.teile))]]
+        return [kategorie("c.name", HAEUFIGSTER_AUTOR), "0", EINTRAGSNAME, *[f"e.k{i}" for i in range(3, len(o.teile))]]
     return [f"e.k{i}" for i in range(len(o.teile))]
 
 
-async def zahlen(where: str, werte: tuple, ab: int) -> Zahlen:
-    z = await db.fetch_one(f"""WITH {_vorab(where, ordnung(VORGABE, 'asc'))}
+async def zahlen(where: str, werte: tuple, ab: int, buendeln: bool) -> Zahlen:
+    z = await db.fetch_one(f"""WITH {_vorab(where, ordnung(VORGABE, 'asc'), buendeln)}
                                SELECT (SELECT COUNT(*) FROM gefiltert) AS buecher, (SELECT COUNT(*) FROM gruppen) AS sammlungen,
                                       (SELECT COALESCE(SUM(n), 0) FROM gruppen) AS in_sammlungen""", (*werte, ab))
     return Zahlen(**z) if z else Zahlen(buecher=0, sammlungen=0, in_sammlungen=0)
 
 
-async def eintraege(where: str, werte: tuple, o: Ordnung, ab: int, anzahl: int, versatz: int) -> list[Eintrag]:
+async def eintraege(where: str, werte: tuple, o: Ordnung, ab: int, anzahl: int, versatz: int, buendeln: bool) -> list[Eintrag]:
     """Eine Seite der zusammengefassten Liste in Anzeigereihenfolge."""
     k = [f"k{i}" for i in range(len(o.teile))]
     buch_schluessel = ", ".join(f"g.{s}" for s in k)
-    sql = f"""WITH {_vorab(where, o)},
-              erste AS (SELECT * FROM (SELECT g.*, ROW_NUMBER() OVER (PARTITION BY g.sammlung_id
+    sql = f"""WITH {_vorab(where, o, buendeln)},
+              erste AS (SELECT * FROM (SELECT g.*, ROW_NUMBER() OVER (PARTITION BY g.gruppe
                                                      ORDER BY {o.nach([f'g.{s}' for s in k])}, g.title COLLATE NOCASE, g.id) AS rang
-                                       FROM gefiltert g WHERE g.sammlung_id IN (SELECT id FROM gruppen)) WHERE rang = 1),
+                                       FROM gefiltert g WHERE g.gruppe IN (SELECT gruppe FROM gruppen)) WHERE rang = 1),
               eintraege AS (
-                  SELECT 'buch' AS art, g.id AS nr, g.title AS name, 0 AS anzahl, '' AS autor, {buch_schluessel} FROM gefiltert g
-                  WHERE g.sammlung_id IS NULL OR g.sammlung_id NOT IN (SELECT id FROM gruppen)
+                  SELECT 'buch' AS art, g.id AS nr, '' AS kategorie, 0 AS sammlungen, g.title AS name, 0 AS anzahl, '' AS autor,
+                         {buch_schluessel} FROM gefiltert g
+                  WHERE g.gruppe IS NULL OR g.gruppe NOT IN (SELECT gruppe FROM gruppen)
                   UNION ALL
-                  SELECT 'sammlung', c.id, c.name, (SELECT n FROM gruppen WHERE id = c.id), {HAEUFIGSTER_AUTOR},
+                  SELECT 'sammlung', c.id, CASE WHEN e.gruppe LIKE 'k:%' THEN substr(e.gruppe, 3) ELSE '' END,
+                         (SELECT s FROM gruppen WHERE gruppe = e.gruppe), {EINTRAGSNAME},
+                         (SELECT n FROM gruppen WHERE gruppe = e.gruppe), {HAEUFIGSTER_AUTOR},
                          {', '.join(f'{a} AS {s}' for a, s in zip(_schluessel_der_sammlung(o), k, strict=True))}
                   FROM erste e JOIN collections c ON c.id = e.sammlung_id)
-              SELECT art, nr, name, anzahl, COALESCE(autor, '') AS autor FROM eintraege
+              SELECT art, nr, kategorie, sammlungen, name, anzahl, COALESCE(autor, '') AS autor FROM eintraege
               ORDER BY {o.nach(k)}, name COLLATE NOCASE, art, nr LIMIT ? OFFSET ?"""
     return [Eintrag(**z) for z in await db.fetch_all(sql, (*o.werte, *werte, ab, anzahl, versatz))]
 
 
-async def stapel(where: str, werte: tuple, sammlungen: list[int], spalten: str) -> dict[int, list[dict]]:
-    """Je Sammlung ihre ersten Bücher nach Band unter dem Filter (für die Umschläge des Eintrags)."""
-    if not sammlungen:
+def schluessel(e: Eintrag) -> str:
+    """Die Gruppe eines Sammlungseintrags, wie gruppe() sie bildet."""
+    return f"k:{e.kategorie}" if e.kategorie else f"c:{e.nr}"
+
+
+async def stapel(where: str, werte: tuple, eintraege: list[Eintrag], spalten: str, buendeln: bool) -> dict[str, list[dict]]:
+    """Je Sammlungseintrag (nach schluessel()) seine ersten Bücher nach Band unter dem Filter, für die Umschläge."""
+    if not eintraege:
         return {}
-    ph = ",".join("?" * len(sammlungen))
-    zeilen = await db.fetch_all(f"""SELECT * FROM (SELECT {spalten}, ROW_NUMBER() OVER (PARTITION BY b.sammlung_id
-                                                                                       ORDER BY {BANDORDNUNG.sql()}) AS rang
-                                                   FROM books b WHERE ({where}) AND b.sammlung_id IN ({ph}))
-                                    WHERE rang <= ? ORDER BY sammlung_id, rang""", (*werte, *sammlungen, STAPEL))
-    je: dict[int, list[dict]] = {}
+    gruppen = [schluessel(e) for e in eintraege]
+    ph = ",".join("?" * len(gruppen))
+    zeilen = await db.fetch_all(f"""SELECT * FROM (SELECT {spalten}, {gruppe(buendeln)} AS gruppe_, ROW_NUMBER() OVER (
+                                                       PARTITION BY {gruppe(buendeln)} ORDER BY {BANDORDNUNG.sql()}) AS rang
+                                                   FROM books b WHERE ({where}) AND {gruppe(buendeln)} IN ({ph}))
+                                    WHERE rang <= ? ORDER BY gruppe_, rang""", (*werte, *gruppen, STAPEL))
+    je: dict[str, list[dict]] = {}
     for z in zeilen:
         z.pop("rang")
-        je.setdefault(z["sammlung_id"], []).append(z)
+        je.setdefault(z.pop("gruppe_"), []).append(z)
     return je

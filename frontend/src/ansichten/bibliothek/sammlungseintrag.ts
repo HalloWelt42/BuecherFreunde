@@ -2,7 +2,13 @@
 import { anzahl, zahl } from "../../lib/format";
 import type { Buch, Sammlungseintrag } from "../../lib/typen";
 
-export const sammlungsweg = (id: number): string => `/collection/${id}`;
+/** Eine Sammlung öffnet ihre Seite, eine Kategorie die Bibliothek mit ihren Sammlungen (BF-152) */
+export const sammlungsweg = (s: Pick<Sammlungseintrag, "id" | "kategorie">): string =>
+  s.kategorie ? `/?${new URLSearchParams({ sammlungskategorie: s.kategorie })}` : `/collection/${s.id}`;
+
+/** Die Art auf dem Schild: "Sammlung" oder bei einer Kategorie "20 Sammlungen" */
+export const sammlungsart = (s: Pick<Sammlungseintrag, "kategorie" | "sammlungen">): string =>
+  s.kategorie ? anzahl(s.sammlungen, "Sammlung", "Sammlungen") : "Sammlung";
 
 export const baende = (n: number): string => anzahl(n, "Band", "Bände");
 
@@ -14,7 +20,7 @@ export function schildname(s: Sammlungseintrag): string {
 
 /** Hinweis und Beschriftung: alles, was das Schild zeigt, in einer Zeile je Angabe */
 export function sammlungshinweis(s: Sammlungseintrag): string {
-  return ["Sammlung", schildname(s), s.autor, baende(s.anzahl)].filter(Boolean).join("\n");
+  return [sammlungsart(s), schildname(s), s.autor, baende(s.anzahl)].filter(Boolean).join("\n");
 }
 
 /** Lagen im Stapel wie im Entwurf: das erste Buch vorn, das zweite ganz hinten, das dritte dazwischen */

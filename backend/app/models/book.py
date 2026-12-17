@@ -244,6 +244,8 @@ class Sammlungsstapel(BaseModel):
     name: str
     anzahl: int                                     # ihre Bücher unter dem Filter
     autor: str                                      # ihr häufigster Autor
+    kategorie: str = ""                             # steht für eine ganze Kategorie mehrerer Sammlungen (BF-152), sonst leer
+    sammlungen: int = 1                             # so viele Sammlungen fasst der Eintrag
     umschlaege: list[BookListItem]                  # die ersten Bücher nach Band, für den Stapel
 
 

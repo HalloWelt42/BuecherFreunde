@@ -200,5 +200,26 @@ async def test_nach_sammlung_je_kategorie(client, test_db):
     await buch(test_db, "Einzelroman")
     await buch(test_db, "Anderes", autor="Anton Anders")
     await grenze(client, 2)
-    d = await liste(client, sortierung="sammlung", richtung="asc")
-    assert folge(d) == ["Anderes", "Geheim", "Grünes Tal", "[Erna Beispiel | Meerreihe]", "Einzelroman"]
+    d = await liste(client, sortierung="sammlung", richtung="asc", sammlungskategorie="Erna Beispiel")
+    assert folge(d) == ["Geheim", "Grünes Tal", "[Erna Beispiel | Meerreihe]", "Einzelroman"]
+    d = await liste(client, sortierung="sammlung", richtung="asc")                # gesamt: die Kategorie als ein Eintrag (BF-152)
+    assert folge(d) == ["Anderes", "[Erna Beispiel]", "Einzelroman"]
+
+
+async def test_kategorie_mehrerer_sammlungen_ist_ein_eintrag(client, test_db):
+    """BF-152: in der Gesamtübersicht steht eine Kategorie mit mehreren Sammlungen einmal, in ihr jede Sammlung für sich."""
+    garten = await sammlung_erstellen(test_db, name="Erna Beispiel | Garten")
+    meer = await sammlung_erstellen(test_db, name="Erna Beispiel | Meer")
+    allein = await sammlung_erstellen(test_db, name="Zora Probe | Allein")
+    for titel, s in (("Beet", garten), ("Zaun", garten), ("Welle", meer), ("Insel", allein)):
+        await buch(test_db, titel, sammlung=s, band="1")
+    await buch(test_db, "Apfelbaum")
+
+    d = await liste(client)
+    assert folge(d) == ["Apfelbaum", "[Erna Beispiel]", "[Zora Probe | Allein]"]
+    k = next(e["sammlung"] for e in d["eintraege"] if e["art"] == "sammlung" and e["sammlung"]["kategorie"])
+    assert (k["anzahl"], k["sammlungen"], len(k["umschlaege"])) == (3, 2, 3)
+    assert (d["gesamt_eintraege"], d["sammlungen_zusammengefasst"], d["in_sammlungen"]) == (3, 2, 4)
+
+    d = await liste(client, sammlungskategorie="Erna Beispiel")
+    assert folge(d) == ["Apfelbaum", "[Erna Beispiel | Garten]", "[Erna Beispiel | Meer]"]   # lose Bücher der Kategorie dabei

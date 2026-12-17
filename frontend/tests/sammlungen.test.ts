@@ -23,7 +23,7 @@ function buch(id: number, title: string, mehr: Partial<Buch> = {}): Buch {
 }
 
 const sternenfahrt: Sammlungseintrag = {
-  id: 7, name: "Sternenfahrt", anzahl: 12, autor: "Jorin Sandvik",
+  id: 7, name: "Sternenfahrt", anzahl: 12, autor: "Jorin Sandvik", kategorie: "", sammlungen: 1,
   umschlaege: [buch(70, "Sternenfahrt 01 - Kalte Monde"), buch(71, "Sternenfahrt 02 - Glutwind"), buch(72, "Sternenfahrt 03 - Leere Häfen")],
 };
 

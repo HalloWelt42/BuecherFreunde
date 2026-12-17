@@ -162,3 +162,12 @@ def test_keine_zeitschrift_ueber_text_und_nummer():
     reihe = Sammlungsbild(id=4, name="Die Woche", autoren=set(), art="reihe")
     assert zugehoerigkeit("1 Der Zauberer", "", "1 der zauberer.pdf", "Die Woche verging ...", [blatt]) is None
     assert zugehoerigkeit("1 Der Zauberer", "", "1 der zauberer.pdf", "Die Woche verging ...", [reihe]).sammlung == 4
+
+
+def test_neue_reihe_in_die_kategorie_ihres_autors():
+    """BF-152: eine neue Sammlung eines Autors mit Kategorie kommt in sie; erfundene Namen."""
+    from backend.app.services.sammlungsname import einreihen
+    k = {"Erna Beispiel"}
+    assert einreihen("Gartenreihe", "erna  beispiel", k) == "Erna Beispiel | Gartenreihe"
+    assert einreihen("Gartenreihe", "Zora Probe", k) == "Gartenreihe"
+    assert einreihen("Erna Beispiel | Meer", "Erna Beispiel", k) == "Erna Beispiel | Meer"

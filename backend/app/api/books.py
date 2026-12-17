@@ -354,7 +354,8 @@ async def list_books(
 
     o = buchliste.ordnung(sortierung, richtung, p.id)
     if zusammenfassen:
-        return await _zusammengefasst(where, tuple(params), o, seite, pro_seite, gesamt_ohne_suche, p)
+        # Eine Kategorie mehrerer Sammlungen ist ein Eintrag (BF-152), außer man schaut gerade in sie hinein
+        return await _zusammengefasst(where, tuple(params), o, seite, pro_seite, gesamt_ohne_suche, p, buendeln=not sammlungskategorie)
 
     # Gesamt zählen
     count_sql = f"SELECT COUNT(*) as total FROM books b WHERE {where}"
@@ -395,25 +396,30 @@ async def buecher_mit_nummern(nummern: list[int], p: Profil) -> dict[int, BookLi
     return {b.id: b for b in await listenbuecher(zeilen, p)}
 
 
-async def _stapel(where: str, werte: tuple, seite: list[buchliste.Eintrag], p: Profil) -> dict[int, Sammlungsstapel]:
-    """Die Sammlungseinträge der Seite mit ihren ersten Umschlägen."""
+async def _stapel(where: str, werte: tuple, seite: list[buchliste.Eintrag], p: Profil, buendeln: bool) -> dict[str, Sammlungsstapel]:
+    """Die Sammlungseinträge der Seite mit ihren ersten Umschlägen, je Gruppe (buchliste.schluessel)."""
     eintraege = [e for e in seite if e.art == "sammlung"]
-    roh = await buchliste.stapel(where, werte, [e.nr for e in eintraege], listenspalten())
-    umschlaege = await listenbuecher([z for e in eintraege for z in roh.get(e.nr, [])], p)
-    return {e.nr: Sammlungsstapel(id=e.nr, name=e.name, anzahl=e.anzahl, autor=e.autor,
-                                  umschlaege=[b for b in umschlaege if b.sammlung_id == e.nr]) for e in eintraege}
+    roh = await buchliste.stapel(where, werte, eintraege, listenspalten(), buendeln)
+    aus: dict[str, Sammlungsstapel] = {}
+    for e in eintraege:
+        k = buchliste.schluessel(e)
+        umschlaege = await listenbuecher(roh.get(k, []), p)
+        aus[k] = Sammlungsstapel(id=e.nr, name=e.name, anzahl=e.anzahl, autor=e.autor, kategorie=e.kategorie,
+                                 sammlungen=e.sammlungen, umschlaege=umschlaege)
+    return aus
 
 
 async def _zusammengefasst(where: str, werte: tuple, o: buchliste.Ordnung, seite: int, pro_seite: int,
-                           gesamt_ohne_suche: int | None, p: Profil) -> BookListResponse:
+                           gesamt_ohne_suche: int | None, p: Profil, buendeln: bool) -> BookListResponse:
     """Die Liste mit großen Sammlungen als je einem Eintrag (BF-66); `buecher` trägt nur die einzeln gezeigten."""
     ab = await sammlungen.als_eintrag_ab()
-    zahlen = await buchliste.zahlen(where, werte, ab)
-    seite_ = await buchliste.eintraege(where, werte, o, ab, pro_seite, (seite - 1) * pro_seite)
+    zahlen = await buchliste.zahlen(where, werte, ab, buendeln)
+    seite_ = await buchliste.eintraege(where, werte, o, ab, pro_seite, (seite - 1) * pro_seite, buendeln)
     einzeln = [e.nr for e in seite_ if e.art == "buch"]
     buecher = await buecher_mit_nummern(einzeln, p)
-    stapel = await _stapel(where, werte, seite_, p)
-    eintraege: list[Listeneintrag] = [BuchEintrag(buch=buecher[e.nr]) if e.art == "buch" else SammlungsEintrag(sammlung=stapel[e.nr])
+    stapel = await _stapel(where, werte, seite_, p, buendeln)
+    eintraege: list[Listeneintrag] = [BuchEintrag(buch=buecher[e.nr]) if e.art == "buch"
+                                      else SammlungsEintrag(sammlung=stapel[buchliste.schluessel(e)])
                                       for e in seite_]
     return BookListResponse(
         buecher=[buecher[n] for n in einzeln],

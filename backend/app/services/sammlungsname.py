@@ -17,3 +17,11 @@ def reihe(name: str) -> str:
     """Der Name ohne die Kategorie."""
     _, trenner, hinten = name.partition(KATEGORIE_TRENNER)
     return hinten.strip() if trenner and hinten.strip() else name
+
+
+def einreihen(name: str, autor: str, kategorien: set[str]) -> str:
+    """Eine neue Sammlung eines Autors, der schon eine Kategorie hat, kommt in sie: "Insel-Saga" von Nina Beispiel wird
+    "Nina Beispiel | Insel-Saga" (BF-152). Ein Name mit eigener Kategorie bleibt, wie er ist."""
+    gleich = {k.casefold(): k for k in kategorien}
+    k = gleich.get(" ".join(autor.split()).casefold())
+    return f"{k}{KATEGORIE_TRENNER}{name}" if k and not kategorie(name) else name

@@ -9,7 +9,7 @@
   import { eintragsschluessel } from "../../lib/stand/eintraege";
   import type { Buch, Eintrag, Sammlungseintrag } from "../../lib/typen";
   import Grossbild from "./Grossbild.svelte";
-  import { baende, sammlungshinweis, sammlungsweg, schildname } from "./sammlungseintrag";
+  import { baende, sammlungsart, sammlungshinweis, sammlungsweg, schildname } from "./sammlungseintrag";
   import Stapel from "./Stapel.svelte";
   import { beimKlick } from "./oeffnen";
   import { kontext } from "../../lib/stand/kontextmenue.svelte";
@@ -37,9 +37,9 @@
 
 <!-- Eine Sammlung ist kein Buch (BF-66): eine Zeile zum Öffnen, auch im Bearbeitungsmodus nicht anhakbar -->
 {#snippet sammlungszeile(s: Sammlungseintrag)}
-  <a class="zeile mehr" data-sammlung={s.id} href={sammlungsweg(s.id)} title={sammlungshinweis(s)} draggable="false">
+  <a class="zeile mehr" data-sammlung={s.id} href={sammlungsweg(s)} title={sammlungshinweis(s)} draggable="false">
     <span class="bild"><Stapel sammlung={s} /></span>
-    <span class="text"><b>{schildname(s)}</b><br />{s.autor}<br /><span class="leise">Sammlung, {baende(s.anzahl)}</span></span>
+    <span class="text"><b>{schildname(s)}</b><br />{s.autor}<br /><span class="leise">{sammlungsart(s)}, {baende(s.anzahl)}</span></span>
     <span class="zeichen-rechts"></span>
   </a>
 {/snippet}

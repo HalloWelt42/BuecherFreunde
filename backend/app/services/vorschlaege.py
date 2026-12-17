@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from backend.app.core.database import db
-from backend.app.services import sammlungen
+from backend.app.services import sammlungen, sammlungsname
 from backend.app.services.buchliste import Ordnung, bandfolge
 
 Stand = Literal["offen", "angelegt", "verworfen"]
@@ -152,7 +152,8 @@ async def anlegen(vorschlag_id: int, name: str | None, book_ids: list[int] | Non
     async with db.einheit():
         v = await offener(vorschlag_id)
         baende = auswahl(v, book_ids)
-        sammlung = await sammlungen.anlegen(name or v.name, farbe)
+        vorhanden = {sammlungsname.kategorie(z["name"]) for z in await db.fetch_all("SELECT name FROM collections")} - {""}
+        sammlung = await sammlungen.anlegen(sammlungsname.einreihen(name or v.name, v.autor, vorhanden), farbe)
         await sammlungen.einordnen(sammlung, [(b.buch_id, b.band) for b in baende])
         await _schliessen(v.id, "angelegt", sammlung)
     return sammlung
