@@ -113,6 +113,7 @@ class Settings(BaseSettings):
     einordnen_takt_s: float = Field(default=600, gt=0)          # so oft sieht das Einordnen von selbst nach offenen Werken
     einordnen_abstand_s: float = Field(default=5, ge=0)         # Pause zwischen zwei Anfragen an die KI
     einordnen_je_anfrage: int = Field(default=40, ge=1, le=200)  # so viele Werke je Anfrage an die KI
+    themen_je_anfrage: int = Field(default=20, ge=1, le=100)     # so viele Werke je Anfrage beim Ordnen nach Thema (BF-153)
     einordnen_buch_ab_seiten: int = Field(default=40, ge=0)      # mit ISBN und mehr Seiten: ein Buch
     einordnen_dokument_bis_seiten: int = Field(default=4, ge=0)  # ohne ISBN und höchstens so viele Seiten: ein Dokument
     # Sammlungen finden (BF-66): Reihen aus Titeln und Dateinamen, geprüft von der lokalen KI

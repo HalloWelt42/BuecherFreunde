@@ -36,6 +36,7 @@ from backend.app.core.config import settings
 from backend.app.core.database import db
 from backend.app.zeitschrift.einordnen import einordnen as zeitschrift_einordnen
 from backend.app.angabenpflege.lauf import glaetten_lauf
+from backend.app.themen.lauf import themenlauf
 from backend.app.material import dienst as material, zugehoerig
 from backend.app.quellen.fehler import QuelleFehler
 from backend.app.services import deckblatt
@@ -614,6 +615,7 @@ class Annahme:
             await uebernehmen.felder_setzen(buch, zo)
         await zeitschrift_einordnen()                             # ein Heft in seine Zeitschrift (BF-131)
         asyncio.create_task(glaetten_lauf.anstossen())            # Titel und Autor glätten (BF-130)
+        asyncio.create_task(themenlauf.anstossen())               # ein Fachtext in seine Themen-Sammlung (BF-153)
         if pfad is None and not z["knoten"]:
             pfad = await self._datei(z)
         await self._ablegen(z, buch, summe, name, pfad)

@@ -678,3 +678,23 @@ export interface Buchfrage {
   grund: string;
   gestellt_am: string;
 }
+
+/** Themen-Sammlungen (BF-153): Fachtexte, die keine Bücher sind, nach Thema */
+export interface Themenzahl {
+  schluessel: string;
+  name: string;
+  sammlung: string;
+  vorgeschlagen: number;
+  uebernommen: number;
+  beispiele: { id: number; title: string }[];
+}
+
+export interface Themenstand {
+  kategorie: string;
+  automatisch: boolean;
+  offen: number;
+  keins: number;
+  mit_isbn: number;
+  ohne_antwort: number;
+  themen: Themenzahl[];
+}

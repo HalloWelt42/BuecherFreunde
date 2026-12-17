@@ -558,6 +558,14 @@ CREATE TABLE IF NOT EXISTS luecke_ausgeblendet (     -- Platzhalter, die jemand 
     am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     PRIMARY KEY (sammlung_id, sprache, nummer)
 );
+CREATE TABLE IF NOT EXISTS thema_urteil (             -- Thema eines Fachtexts (BF-153, themen/lauf.py), je Fassung der Themenliste
+    buch_id INTEGER PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    thema TEXT NOT NULL DEFAULT '',                  -- Schlüssel aus themen.json, leer: keins
+    grund TEXT NOT NULL DEFAULT '',                  -- etwa "ISBN ... im Text"
+    stand TEXT NOT NULL DEFAULT 'vorschlag',         -- vorschlag, uebernommen, fehler
+    fassung TEXT NOT NULL,                           -- Fassung der Themenliste, mit der geurteilt wurde
+    am TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 -- Anweisung für Fragen an ein Buch (BF-151, buchfragen/dienst.py); in den Einstellungen pflegbar, hier nur die erste Fassung
 INSERT OR IGNORE INTO ai_prompts (schluessel, name, beschreibung, system_prompt, temperatur, max_tokens) VALUES (
     'buchfrage', 'Frage an ein Buch', 'Beantwortet eine Frage aus Stellen des Buchs, die die Suche nach Bedeutung fand, mit Belegen.',
