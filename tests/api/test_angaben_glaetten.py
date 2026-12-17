@@ -83,3 +83,19 @@ async def test_autor_leeren(client, test_db):
     assert r.status_code == 200, r.text
     z = await test_db.fetch_one("SELECT author, (SELECT COUNT(*) FROM book_authors WHERE book_id = ?) AS n FROM books WHERE id = ?", (a, a))
     assert (z["author"], z["n"]) == ("", 0)
+
+
+async def test_band_einer_kleinen_reihe(test_db):
+    """BF-147: ein Buch findet über seinen Bandtitel in eine Reihe mit nur einem Band im Bestand, auch nach geglättetem Autor."""
+    c = await test_db.execute("INSERT INTO collections (name, description, color, art) VALUES ('Gartenreihe', '', '#000', 'reihe')")
+    drin = await buch_erstellen(test_db, hash="r1", title="Blaues Meer", author="Erika Muster")
+    await test_db.execute("UPDATE books SET sammlung_id = ?, band_nummer = '2' WHERE id = ?", (c.lastrowid, drin))
+    await test_db.execute("""INSERT INTO reihe_band (sammlung_id, sprache, nummer, titel, autor, isbn, jahr, quelle)
+                             VALUES (?, 'de', 1, 'Grünes Tal : Roman', 'Erika Muster', '', 2014, 'dnb')""", (c.lastrowid,))
+    lose = await buch_erstellen(test_db, hash="r2", title="Grünes Tal", author="Muster, Erika")
+    await test_db.commit()
+    await glaetten_lauf.anstossen()
+    await glaetten_lauf.warten()
+    z = await test_db.fetch_one("SELECT sammlung_id, band_nummer FROM books WHERE id = ?", (lose,))
+    assert (z["sammlung_id"], z["band_nummer"]) == (c.lastrowid, "1")
+    await glaetten_lauf.stoppen()

@@ -131,3 +131,15 @@ def test_vertauscht_und_nachname_allein():
     assert autor_glatt("Erika Muster (Beispiel GmbH)") == "Erika Muster"
     assert autor_glatt("admin") == "" and autor_glatt("jemand") == ""
 
+
+
+def test_zugehoerigkeit_ueber_bandtitel():
+    """BF-147: der Titel eines bekannten Bands und der Autor der Reihe reichen; erfundene Reihe."""
+    from backend.app.angabenpflege.regeln import Sammlungsbild, bandtitel, zugehoerigkeit
+    reihe = Sammlungsbild(id=7, name="Gartenreihe", autoren={"erika muster"},
+                          baende={bandtitel("Grünes Tal : Roman"): "1", bandtitel("Blaues Meer"): "2"})
+    zu = zugehoerigkeit("Grünes Tal", "Erika Muster", "grünes tal.epub", "", [reihe])
+    assert (zu.sammlung, zu.band) == (7, "1")
+    assert zugehoerigkeit("Blaues Meer - Roman", "Erika Muster", "", "", [reihe]).band == "2"
+    assert zugehoerigkeit("Blaues Meer", "Paul Probe", "", "", [reihe]) is None, "anderer Autor"
+    assert zugehoerigkeit("Rotes Haus", "Erika Muster", "", "", [reihe]) is None, "unbekannter Band"

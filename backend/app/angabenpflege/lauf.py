@@ -10,7 +10,8 @@ import logging
 from collections import Counter, defaultdict
 
 from backend.app.ablage.umbenennen import umbenennen
-from backend.app.angabenpflege.regeln import REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, autor_glatt, glaetten, zugehoerigkeit
+from backend.app.angabenpflege.regeln import (REGELSTAND, Bekannte, Sammlungsbild, Schreibweisen, autor_glatt, bandtitel, glaetten,
+                                              zugehoerigkeit)
 from backend.app.annahme.eintragen import autoren_verknuepfen, verknuepft
 from backend.app.core.config import settings
 from backend.app.core.database import db
@@ -56,13 +57,18 @@ async def schreibweisen() -> Schreibweisen:
 
 
 async def sammlungsbilder() -> list[Sammlungsbild]:
-    """Jede Sammlung ab SAMMLUNG_AB Bänden mit den Autoren ihrer Bände, die größte zuerst."""
+    """Jede Sammlung ab SAMMLUNG_AB Bänden oder mit bekannten Bänden aus einer Quelle, mit den Autoren und Bandtiteln, die
+    größte zuerst."""
     aus = []
-    for s in await db.fetch_all("""SELECT c.id, c.name, COUNT(b.id) AS n FROM collections c JOIN books b ON b.sammlung_id = c.id
-                                   GROUP BY c.id HAVING n >= ? ORDER BY n DESC""", (SAMMLUNG_AB,)):
-        autoren = {normiert(x) for z in await db.fetch_all("SELECT DISTINCT author FROM books WHERE sammlung_id = ?", (s["id"],))
+    for s in await db.fetch_all("""SELECT c.id, c.name, COUNT(b.id) AS n FROM collections c LEFT JOIN books b ON b.sammlung_id = c.id
+                                   GROUP BY c.id HAVING n >= ? OR EXISTS (SELECT 1 FROM reihe_band r WHERE r.sammlung_id = c.id)
+                                   ORDER BY n DESC""", (SAMMLUNG_AB,)):
+        autoren = {normiert(x) for z in await db.fetch_all("""SELECT author FROM books WHERE sammlung_id = ?
+                                                              UNION SELECT autor FROM reihe_band WHERE sammlung_id = ?""", (s["id"], s["id"]))
                    for x in (z["author"] or "").split(",") if normiert(x)}
-        aus.append(Sammlungsbild(id=s["id"], name=s["name"], autoren=autoren))
+        baende = {bandtitel(z["titel"]): str(z["nummer"]) for z in await db.fetch_all(
+            "SELECT titel, nummer FROM reihe_band WHERE sammlung_id = ? ORDER BY nummer DESC", (s["id"],)) if bandtitel(z["titel"])}
+        aus.append(Sammlungsbild(id=s["id"], name=s["name"], autoren=autoren, baende=baende))
     return aus
 
 
@@ -119,7 +125,7 @@ class Glaetten(Auftrag):
             g = glaetten(z["title"] or "", z["author"] or "", text, self._bekannte, self._schreibweisen)
             if g.wiki and z["sammlung_id"] is None and (sammlung := await self._wikisammlung()):
                 await db.execute("UPDATE books SET sammlung_id = ? WHERE id = ?", (sammlung, z["id"]))
-            elif z["sammlung_id"] is None and (zu := zugehoerigkeit(z["title"] or "", z["author"] or "", z["file_name"] or "", text, self._bilder)):
+            elif z["sammlung_id"] is None and (zu := zugehoerigkeit(*self._angaben(z, g), z["file_name"] or "", text, self._bilder)):
                 await db.execute("UPDATE books SET sammlung_id = ?, band_nummer = CASE WHEN ? != '' THEN ? ELSE band_nummer END WHERE id = ?",
                                  (zu.sammlung, zu.band, zu.band, z["id"]))
                 logger.info("Buch %s in Sammlung %s (%s)", z["id"], zu.sammlung, ", ".join(zu.merkmale))
@@ -142,6 +148,13 @@ class Glaetten(Auftrag):
             await db.execute("INSERT OR REPLACE INTO angaben_geglaettet (buch_id, gruende, regelstand) VALUES (?, ?, ?)", (z["id"], gruende, REGELSTAND))
         await db.commit()
         return True
+
+    @staticmethod
+    def _angaben(z, g) -> tuple[str, str]:
+        """Titel und Autor, an denen sich die Sammlung zeigt: die geglätteten, bei von Hand bearbeiteten die eigenen."""
+        if z["manuell_bearbeitet"] or not g.titel.strip():
+            return z["title"] or "", z["author"] or ""
+        return g.titel, g.autor
 
     async def _wikisammlung(self) -> int | None:
         """Die Sammlung für Wiki-Auszüge (Einstellung wiki_sammlung), angelegt beim ersten Fund."""

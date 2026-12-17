@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from itertools import product
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.app.services.sammlungsfinder import normiert
 
@@ -35,7 +35,7 @@ KUERZESTER_NAME = 4                         # so viele Zeichen hat ein Name mind
 _ERSATZ = {"ae": "ä", "oe": "ö", "ue": "ü", "Ae": "Ä", "Oe": "Ö", "Ue": "Ü"}
 _ERSATZ_STELLE = re.compile(r"[AaOoUu]e")
 _WORT = re.compile(r"[^\W\d_]+")
-REGELSTAND = 10                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
+REGELSTAND = 11                             # höher zählen, wenn sich die Regeln ändern: dann sieht der Lauf jedes Buch neu
 HOECHSTENS_STELLEN = 4                     # so viele Ersatzstellen je Wort werden durchprobiert (2^n Schreibweisen)
 
 
@@ -74,6 +74,12 @@ class Sammlungsbild(BaseModel):
     id: int
     name: str
     autoren: set[str]                       # normiert
+    baende: dict[str, str] = Field(default_factory=dict)   # Titel eines bekannten Bands (bandtitel) und seine Nummer
+
+
+def bandtitel(titel: str) -> str:
+    """Der Titel ohne Untertitel und Zusatz ("Blau wie der Morgen : Roman" wie "Blau wie der Morgen - Roman"), normiert."""
+    return normiert(re.split(r"\s+[:/]\s+|\s+-\s+|:\s", titel or "")[0])
 
 
 class Zugehoerigkeit(BaseModel):
@@ -84,10 +90,15 @@ class Zugehoerigkeit(BaseModel):
 
 def zugehoerigkeit(titel: str, autor: str, datei: str, volltext: str, bilder: list[Sammlungsbild]) -> Zugehoerigkeit | None:
     """Die Sammlung, zu der ein Buch ohne Sammlung gehört: ihr Name im Anfang des Texts oder im Dateinamen, und dazu ein Autor
-    der Sammlung oder eine Nummer vorn im Titel. Ein Merkmal allein reicht nie."""
+    der Sammlung oder eine Nummer vorn im Titel; oder der Titel eines bekannten Bands der Reihe und ihr Autor (BF-147). Ein
+    Merkmal allein reicht nie."""
     anfang, datei = volltext[:ANFANG].casefold(), (datei or "").casefold()
     namen = {normiert(x) for x in (autor or "").split(",") if normiert(x)}
     nummer = _NUMMER_VORN.match(titel or "")
+    gesucht = bandtitel(titel)
+    for s in bilder:
+        if gesucht and (band := s.baende.get(gesucht)) and namen & s.autoren:
+            return Zugehoerigkeit(sammlung=s.id, merkmale=["Bandtitel", "Autor"], band=band)
     for s in bilder:
         n = s.name.casefold()
         merkmale = [m for m, ja in (("Text", n in anfang), ("Datei", n in datei), ("Autor", bool(namen & s.autoren)),
