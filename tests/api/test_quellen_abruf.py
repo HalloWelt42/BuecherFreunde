@@ -361,3 +361,12 @@ async def test_probe_darf_an_der_sicherung_vorbei_aber_nicht_an_der_bitte_um_ruh
     z = await quellen_abruf.abruf().zustaende.von("gnd")
     z.geprueft_am = None
     assert (await stand.pruefe("gnd")).wort.startswith("Pause bis") and netz.zahl() == vorher
+
+
+def test_tagesgrenze_ist_die_der_quelle_ausser_eingestellt(monkeypatch):
+    """BF-146: die allgemeine Grenze darf die Grenze einer Quelle nur senken, wenn sie eingestellt ist."""
+    from backend.app.quellen.regeln import WIKIPEDIA
+    monkeypatch.setattr(settings, "quellen_hintergrund_tag", None)
+    assert WIKIPEDIA.tagesgrenze == WIKIPEDIA.hintergrund_tag
+    monkeypatch.setattr(settings, "quellen_hintergrund_tag", 50)
+    assert WIKIPEDIA.tagesgrenze == 50

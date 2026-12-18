@@ -48,13 +48,12 @@ def uhrzeit(zeit: float, jetzt: float) -> str:
 class Zustaende:
     def __init__(self, uhr: Callable[[], float] = time.time) -> None:
         self._uhr = uhr
-        self._da: dict[str, Quellenzustand] = {}
 
     async def von(self, quelle: str) -> Quellenzustand:
-        if quelle not in self._da:
-            z = await db.fetch_one("SELECT * FROM quelle_stand WHERE quelle = ?", (quelle,))
-            self._da.setdefault(quelle, Quellenzustand(**z) if z else Quellenzustand(quelle=quelle))
-        return self._heutig(self._da[quelle])
+        """Immer frisch aus der Datenbank: auch ein Lauf in einem eigenen Vorgang fragt dieselben Quellen, und jeder muss
+        dieselben Zahlen sehen (BF-146: zwei Zähler im Speicher überschrieben sich, die Anzeige nannte 41, der Lauf 500)."""
+        z = await db.fetch_one("SELECT * FROM quelle_stand WHERE quelle = ?", (quelle,))
+        return self._heutig(Quellenzustand(**z) if z else Quellenzustand(quelle=quelle))
 
     def _heutig(self, z: Quellenzustand) -> Quellenzustand:
         tag = f"{datetime.fromtimestamp(self._uhr()):%Y-%m-%d}"
@@ -79,11 +78,12 @@ class Zustaende:
 
     async def gefragt(self, regel: Regel, vorrang: Vorrang, probe: bool = False) -> None:
         z = await self.von(regel.kennung)
-        z.anfragen += 1
-        z.hintergrund += int(vorrang is Vorrang.HINTERGRUND)
-        if probe:
-            z.geprueft_am = self._uhr()
-        await self._sichern(z)
+        if not await db.fetch_one("SELECT 1 FROM quelle_stand WHERE quelle = ? AND tag = ?", (z.quelle, z.tag)):
+            await self._sichern(z)                       # neuer Tag oder neue Quelle: erst die Zeile mit den Zählern bei 0
+        await db.execute("""UPDATE quelle_stand SET anfragen = anfragen + 1, hintergrund = hintergrund + ?,
+                            geprueft_am = COALESCE(?, geprueft_am) WHERE quelle = ?""",
+                         (int(vorrang is Vorrang.HINTERGRUND), self._uhr() if probe else None, z.quelle))
+        await db.commit()
 
     async def erfolg(self, regel: Regel) -> None:
         z = await self.von(regel.kennung)

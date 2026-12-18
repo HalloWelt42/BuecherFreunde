@@ -69,7 +69,9 @@ class Regel(BaseModel):
 
     @property
     def tagesgrenze(self) -> int:
-        return min(self.hintergrund_tag, settings.quellen_hintergrund_tag)
+        """Die eigene Grenze der Quelle; eine eingestellte allgemeine Grenze kann sie nur senken."""
+        oben = settings.quellen_hintergrund_tag
+        return min(self.hintergrund_tag, oben) if oben else self.hintergrund_tag
 
 
 # Seit 2026 steht die Tagesmenge ohne eigenen Schlüssel auf 0
