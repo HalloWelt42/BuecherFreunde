@@ -71,6 +71,12 @@ async def holen(pid: str) -> Profil | None:
     return aus_zeile(z) if z else None
 
 
+async def erste_verwaltung() -> Profil:
+    """Das erste Profil Verwaltung: ihm gehört das Konto des Geräts, für es arbeiten andere Apps."""
+    z = await db.fetch_one("SELECT id FROM profil WHERE rolle = 'verwaltung' ORDER BY sortierung, angelegt_am, id LIMIT 1")
+    return await noetig(z["id"] if z else "")
+
+
 async def noetig(pid: str) -> Profil:
     p = await holen(pid)
     if p is None:
@@ -220,6 +226,7 @@ ZAEHLUNGEN = {
     "notizen": "SELECT COUNT(*) AS n FROM book_notes WHERE profil_id = ?",
     "markierungen": "SELECT COUNT(*) AS n FROM book_highlights WHERE profil_id = ?",
     "etiketten": "SELECT COUNT(*) AS n FROM book_labels WHERE profil_id = ?",
+    "blaetter": "SELECT COUNT(*) AS n FROM buch_eintragung WHERE profil_id = ? AND striche > 0",
     "lesestaende": "SELECT COUNT(*) AS n FROM user_book_data WHERE profil_id = ?",
     "vorlesestellen": "SELECT COUNT(*) AS n FROM vorlesestelle WHERE profil_id = ?",
     "fassungen_gelesen": "SELECT COUNT(*) AS n FROM fassung_lesestand WHERE profil_id = ?",

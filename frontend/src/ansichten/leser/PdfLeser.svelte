@@ -30,6 +30,8 @@
   import { geraet } from "../../lib/stand/geraet.svelte";
   import { schale } from "../../lib/stand/schale.svelte";
   import type { BuchEinzeln } from "../../lib/typen";
+  import { Eintragungsstand } from "../../lib/leser/eintragungen.svelte";
+  import Ausfuelltaste from "./Ausfuelltaste.svelte";
   import Fussleiste from "./Fussleiste.svelte";
   import Knopf from "../../lib/teile/Knopf.svelte";
   import Ladehinweis from "./Ladehinweis.svelte";
@@ -288,7 +290,14 @@
     ausfuehren.oeffne(listingAus(s, buch, `/book/${buch.id}/read?page=${seiten[0] ?? seite}`, lage));
   }
 
+  // Mit dem Stift ausgefüllte Seiten (HELF-609) gehören zum Original; zurück aus Klartext gilt der neue Stand
+  const eintragungen = untrack(() => sitzung.mitStellen && buch.file_format === "pdf") ? new Eintragungsstand(untrack(() => buch.id)) : null;
+  void eintragungen?.lade();
+  let mitAusfuellen = $derived(!!eintragungen && !nurText && (eintragungen.ausfuellen || !!eintragungen.aktuell(seite)));
+  const wiederDa = () => document.visibilityState === "visible" && void eintragungen?.lade();
+
   onDestroy(() => {
+    eintragungen?.beende();
     codestellen?.beende();
     aufraeumen();
     if (vorlesen.quelle && vorlesen.quelle === sitzung.quelle) vorlesen.halt();
@@ -303,15 +312,16 @@
   void lade();
 </script>
 
-<svelte:window onkeydown={(e) => blaettertaste(e, art, { vor, zurueck, anfang: () => geheZu(1), ende: () => geheZu(gesamt), groesser: zoomtaste(1), kleiner: zoomtaste(-1) })} />
+<svelte:document onvisibilitychange={wiederDa} />
+<svelte:window onpageshow={(e) => e.persisted && wiederDa()} onkeydown={(e) => blaettertaste(e, art, { vor, zurueck, anfang: () => geheZu(1), ende: () => geheZu(gesamt), groesser: zoomtaste(1), kleiner: zoomtaste(-1) })} />
 
-<Leserahmen {sitzung} {papier} {art} satz={nurText} onart={setzeArt} grund={farben.bg} tinte={farben.fg} bereit={!!pdf} {onzurueck} onabwahl={abwahl} leiste={nurText ? undefined : breitenknopf}>
+<Leserahmen {sitzung} {papier} {art} satz={nurText} onart={setzeArt} grund={farben.bg} tinte={farben.fg} bereit={!!pdf} {onzurueck} onabwahl={abwahl} leiste={nurText ? undefined : breitenknopf} haupttaste={mitAusfuellen ? ausfuelltaste : undefined}>
   {#if !pdf}
     <Ladehinweis {fehler} adresse={fassung.datei} name={fassung.dateiname === true ? buch.title : fassung.dateiname} onerneut={() => void lade()} />
   {:else if nurText}
     <Textansicht bind:this={text} {sitzung} {art} startSeite={seite} {fundstelle} grund={farben.bg} tinte={farben.fg} onstand={(s) => { textstand = s; if (s.seite !== seite) gelesen(s.seite); }} onoriginal={schalteText} onmitte={() => sitzung.tippeMitte()} belegt={(p) => sitzung.belegt(p)} onbeschriftet={() => (sitzung.quelle as Pdfquelle | null)?.gezeichnet()} {codestellen} oncode={oeffneCode} seitenname={(nr) => codestellen?.seitenname(nr) ?? String(nr)} />
   {:else}
-    <PdfSeiten bind:this={seiten} {sitzung} {pdf} {ansicht} {zoom} {seite} {fundstelle} {fundseite} onseite={gelesen} onmass={(m) => (mass = m)} onrest={(r) => (rest = r)} onbeschriftet={(nr) => (sitzung.quelle as Pdfquelle | null)?.gezeichnet(nr)} {codestellen} oncode={oeffneCode} />
+    <PdfSeiten bind:this={seiten} {sitzung} {pdf} {ansicht} {zoom} {seite} {fundstelle} {fundseite} onseite={gelesen} onmass={(m) => (mass = m)} onrest={(r) => (rest = r)} onbeschriftet={(nr) => (sitzung.quelle as Pdfquelle | null)?.gezeichnet(nr)} {codestellen} oncode={oeffneCode} {eintragungen} />
   {/if}
 
   {#snippet darstellung()}
@@ -328,6 +338,10 @@
 {#snippet breitenknopf()}
   <!-- Seitenbreite mit einem Druck (BF-126, Entwurf Vorschlag A); gedrückt, solange sie gilt, ein zweiter Druck geht zurück (schalteBreite) -->
   <Knopf text="Seitenbreite" symbol="arrows-left-right-to-line" nur frei klein gedrueckt={ansicht === "breite"} onclick={schalteBreite} />
+{/snippet}
+
+{#snippet ausfuelltaste()}
+  {#if eintragungen}<Ausfuelltaste stand={eintragungen} {seite} titel={buch.title} />{/if}
 {/snippet}
 
 {#snippet umschalter()}

@@ -127,7 +127,7 @@ describe("Sätze der Folgen", () => {
   });
 
   it("zeigt vor dem Schalten, was in die Kellerwolke kommt und was dort bleibt", () => {
-    const f: Persoenlichfolgen = { buecher: 3, profile_datei: "Apps/BücherFreunde/profile.json", profile: [], lesestaende: 2, vorlesestellen: 0, notizen: 1, markierungen: 0, etiketten: 0, private: 0, freigaben: 0, stand: "x" };
+    const f: Persoenlichfolgen = { buecher: 3, profile_datei: "Apps/BücherFreunde/profile.json", profile: [], lesestaende: 2, vorlesestellen: 0, notizen: 1, markierungen: 0, etiketten: 0, blaetter: 0, private: 0, freigaben: 0, stand: "x" };
     expect(persoenlichEinFolgen(f)[0]).toBe("3 Bücher bekommen in der Kellerwolke eine kleine Datei mit dem Persönlichen je Profil: 2 Lesestände, 1 Notiz.");
     expect(persoenlichAusFolgen(f)[1]).toMatch(/Die vorhandenen 3 Dateien und die Datei der Profile bleiben dort/);
     expect(papierkorbText(f)).toBe("3 Dateien und die Datei der Profile in den Papierkorb der Kellerwolke (dort zurückzuholen)");

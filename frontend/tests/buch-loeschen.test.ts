@@ -2,17 +2,17 @@ import { folgensaetze } from "../src/ansichten/buch/loeschen";
 import type { Loeschfolgen } from "../src/lib/typen";
 
 const folgen = (anders: Partial<Loeschfolgen> = {}): Loeschfolgen => ({
-  titel: "Fließband", autor: "HalloWelt42", notizen: 0, markierungen: 0, etiketten: 0, lesestand: false, vorlesestelle: false, regale: 0,
+  titel: "Fließband", autor: "HalloWelt42", notizen: 0, markierungen: 0, etiketten: 0, blaetter: 0, lesestand: false, vorlesestelle: false, regale: 0,
   datei: null, abschnitte: null, ...anders,
 });
 
 describe("Folgen vor dem Löschen eines Buchs (BF-60)", () => {
   it("nennt alles, was es gibt, in ganzen Sätzen", () => {
     expect(folgensaetze(folgen({
-      notizen: 3, markierungen: 12, etiketten: 2, lesestand: true, vorlesestelle: true, regale: 2, abschnitte: 1286,
+      notizen: 3, markierungen: 12, etiketten: 2, blaetter: 4, lesestand: true, vorlesestelle: true, regale: 2, abschnitte: 1286,
       datei: { pfad: "Apps/BücherFreunde/Bücher/F/Fließband.epub", groesse: 173000, papierkorb: true },
     }))).toEqual([
-      "3 Notizen, 12 Markierungen und 2 Etiketten gehen verloren.",
+      "3 Notizen, 12 Markierungen, 2 Etiketten und 4 ausgefüllte Seiten gehen verloren.",
       "Der Lesestand und die Stelle, an der das Vorlesen stehen blieb, gehen verloren.",
       "Das Buch fehlt danach in 2 Regalen.",
       "Die Datei kommt in den Papierkorb der Kellerwolke und lässt sich dort zurückholen: Apps/BücherFreunde/Bücher/F/Fließband.epub, 173 KB.",
@@ -25,6 +25,7 @@ describe("Folgen vor dem Löschen eines Buchs (BF-60)", () => {
       "1 Notiz geht verloren.", "Das Buch fehlt danach in 1 Regal.", "Die Suche nach Bedeutung vergisst das Buch (1 Abschnitt).",
     ]);
     expect(folgensaetze(folgen({ notizen: 1, etiketten: 1 }))[0]).toBe("1 Notiz und 1 Etikett gehen verloren.");
+    expect(folgensaetze(folgen({ blaetter: 1 }))[0]).toBe("1 ausgefüllte Seite geht verloren.");
   });
 
   it("sagt, wenn die Datei nur hier liegt und danach fort ist", () => {

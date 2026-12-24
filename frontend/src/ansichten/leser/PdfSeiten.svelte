@@ -15,6 +15,8 @@
   import type { Codestelle } from "../../lib/api/ausfuehren";
   import { gedruckteSeite } from "../../lib/leser/pdf/dokument";
   import Codeebene from "./Codeebene.svelte";
+  import type { Eintragungsstand } from "../../lib/leser/eintragungen.svelte";
+  import Eintragungsebene from "./Eintragungsebene.svelte";
   import { schale } from "../../lib/stand/schale.svelte";
   import { einpassen, geblaettert, nachbarn, sichtbareSeiten, type Ansicht, type Seitenrest } from "../../lib/leser/pdf/zoom";
   import type { Lesesitzung } from "../../lib/leser/sitzung.svelte";
@@ -43,8 +45,10 @@
     /** Codestellen mit Taste (BF-29); ohne Sandbox keine */
     codestellen?: Codestellenstand | null;
     oncode?: (s: Codestelle) => void;
+    /** Mit dem Stift ausgefüllte Seiten (HELF-609) */
+    eintragungen?: Eintragungsstand | null;
   }
-  let { sitzung, pdf, ansicht, zoom, seite, fundstelle, fundseite, onseite, onmass, onrest, onbeschriftet, codestellen = null, oncode = () => {} }: Eigenschaften = $props();
+  let { sitzung, pdf, ansicht, zoom, seite, fundstelle, fundseite, onseite, onmass, onrest, onbeschriftet, codestellen = null, oncode = () => {}, eintragungen = null }: Eigenschaften = $props();
 
   /** So viel der letzten Zeilen bleibt stehen, wenn eine hohe Seite in Abschnitten geblättert wird */
   const UEBERLAPP = 48;
@@ -357,6 +361,11 @@
   {/each}
 {/snippet}
 
+{#snippet tinte(nr: number)}
+  {@const e = eintragungen?.an ? eintragungen.aktuell(nr) : null}
+  {#if eintragungen && e?.striche}{#key `${e.id} ${e.fassung}`}<Eintragungsebene stand={eintragungen} eintragung={e} mass={massJetzt} />{/key}{/if}
+{/snippet}
+
 {#snippet code(nr: number)}
   {#if codestellen}
     {@const stellen = codestellen.aufSeite(nr)}
@@ -368,9 +377,9 @@
 <div class="seiten pdf rollen" class:blaettert class:stift={mitBereichen && sitzung.stift} class:ziehbar={mitBereichen} tabindex="0" role="document" aria-label="Seiten" bind:this={flaeche} onscroll={gerollt}>
   {#if blaettert}
     {#each boegen as b (b[0])}
-      <div class="bogen" class:wartet={b[0] !== bogen[0]}>{#each b as nr (nr)}<div class="pdfseite" data-seite={nr}><span class="nummer">{nr}</span>{@render bereichsmarken(nr)}{@render code(nr)}</div>{/each}</div>
+      <div class="bogen" class:wartet={b[0] !== bogen[0]}>{#each b as nr (nr)}<div class="pdfseite" data-seite={nr}><span class="nummer">{nr}</span>{@render bereichsmarken(nr)}{@render tinte(nr)}{@render code(nr)}</div>{/each}</div>
     {/each}
   {:else}
-    {#each { length: pdf.seiten } as _, n (n)}<div class="pdfseite" data-seite={n + 1}><span class="nummer">{n + 1}</span>{@render bereichsmarken(n + 1)}{@render code(n + 1)}</div>{/each}
+    {#each { length: pdf.seiten } as _, n (n)}<div class="pdfseite" data-seite={n + 1}><span class="nummer">{n + 1}</span>{@render bereichsmarken(n + 1)}{@render tinte(n + 1)}{@render code(n + 1)}</div>{/each}
   {/if}
 </div>

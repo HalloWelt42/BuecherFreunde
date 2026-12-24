@@ -104,7 +104,7 @@ describe("Begleitmaterial auf der Buchseite", () => {
   });
 
   it("nennt beim Löschen eines Buchs seine weiteren Formate und sein Material", () => {
-    const leer = { titel: "Messen mit Licht", autor: "", notizen: 0, markierungen: 0, etiketten: 0, lesestand: false, vorlesestelle: false, regale: 0, datei: null, abschnitte: null };
+    const leer = { titel: "Messen mit Licht", autor: "", notizen: 0, markierungen: 0, etiketten: 0, blaetter: 0, lesestand: false, vorlesestelle: false, regale: 0, datei: null, abschnitte: null };
     const saetze = folgensaetze({ ...leer, formate: [{ pfad: "Apps/BücherFreunde/Bücher/M/Messen mit Licht.epub", groesse: 8000, papierkorb: true }], material: [{ pfad: "Schaltpläne.pdf", groesse: 900_000, papierkorb: false }, { pfad: "Messwerte.csv", groesse: 2000, papierkorb: false }] });
     expect(saetze).toEqual([
       "1 weiteres Format kommt mit in den Papierkorb der Kellerwolke: Apps/BücherFreunde/Bücher/M/Messen mit Licht.epub, 8 KB.",

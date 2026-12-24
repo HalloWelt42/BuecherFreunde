@@ -13,11 +13,13 @@ export interface Anschluesse {
   nachschlag_art: "nachschlag" | "netz" | "";
   ki: boolean;
   vorlesen: boolean;
+  /** Buchseiten mit dem Stift ausfüllen (HELF-609, Klartext) */
+  ausfuellen: boolean;
   /** Sandbox der Codeschmiede: Codestellen ausführen (BF-29); ohne sie keine Taste und kein Editor im Bau */
   ausfuehren: boolean;
 }
 
-const OHNE: Anschluesse = { ablage: "geraet", anmeldung: "kellerwolke", bedeutung: false, assistent: "", nachschlag: "", nachschlag_art: "", ki: false, vorlesen: false, ausfuehren: false };
+const OHNE: Anschluesse = { ablage: "geraet", anmeldung: "kellerwolke", bedeutung: false, assistent: "", nachschlag: "", nachschlag_art: "", ki: false, vorlesen: false, ausfuellen: false, ausfuehren: false };
 
 class Anschlussstand {
   #roh = $state<Anschluesse>(OHNE);

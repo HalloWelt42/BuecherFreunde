@@ -398,6 +398,7 @@ class Persoenlichfolgen(BaseModel):
     notizen: int
     markierungen: int
     etiketten: int
+    blaetter: int = 0                 # ausgefüllte Buchseiten (HELF-609)
     private: int
     freigaben: int
     stand: str

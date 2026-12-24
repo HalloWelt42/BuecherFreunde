@@ -38,6 +38,7 @@ class Folgen(BaseModel):
     notizen: int
     markierungen: int
     etiketten: int
+    blaetter: int               # ausgefüllte Buchseiten (HELF-609)
     lesestand: bool
     vorlesestelle: bool
     regale: int
@@ -89,6 +90,7 @@ async def folgen(buch: int) -> Folgen | None:
         notizen=await _zahl("SELECT count(*) AS n FROM book_notes WHERE book_id = ?", buch),
         markierungen=await _zahl("SELECT count(*) AS n FROM book_highlights WHERE book_id = ?", buch),
         etiketten=await _zahl("SELECT count(*) AS n FROM book_labels WHERE book_id = ?", buch),
+        blaetter=await _zahl("SELECT count(*) AS n FROM buch_eintragung WHERE book_id = ? AND striche > 0", buch),
         lesestand=bool(await _zahl("SELECT count(*) AS n FROM user_book_data WHERE book_id = ? AND COALESCE(reading_position, '') != ''", buch)),
         vorlesestelle=bool(await _zahl("SELECT count(*) AS n FROM vorlesestelle WHERE buch_id = ?", buch)),
         regale=await _zahl("SELECT count(*) AS n FROM book_categories x JOIN categories c ON c.id = x.category_id "

@@ -71,6 +71,7 @@ function inhalt(f: Persoenlichfolgen): string {
     [f.notizen, "Notiz", "Notizen"],
     [f.markierungen, "Markierung", "Markierungen"],
     [f.etiketten, "Etikett", "Etiketten"],
+    [f.blaetter, "ausgefüllte Seite", "ausgefüllte Seiten"],
     [f.private, "Buch nur für ein Profil", "Bücher nur für ein Profil"],
     [f.freigaben, "Freigabe", "Freigaben"],
   ];

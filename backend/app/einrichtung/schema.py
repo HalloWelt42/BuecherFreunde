@@ -22,6 +22,9 @@ def _trigger() -> str:
         for ereignis, zeile in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):
             teile.append(f"CREATE TRIGGER IF NOT EXISTS nachfuehren_{tabelle}_{ereignis.lower()} AFTER {ereignis} ON {tabelle} "
                          f"BEGIN {_merken('buch', f'{zeile}.{spalte}')} END;")
+    for ereignis, zeile in (("INSERT", "NEW"), ("UPDATE", "NEW"), ("DELETE", "OLD")):
+        teile.append(f"CREATE TRIGGER IF NOT EXISTS nachfuehren_buch_eintragung_{ereignis.lower()} AFTER {ereignis} ON buch_eintragung "
+                     f"BEGIN {_merken('blaetter', f'{zeile}.book_id')} END;")
     for ereignis, zeile in (("INSERT", "NEW"), ("DELETE", "OLD")):
         teile.append(f"CREATE TRIGGER IF NOT EXISTS nachfuehren_freigabe_{ereignis.lower()} AFTER {ereignis} ON freigabe BEGIN "
                      f"INSERT INTO nachfuehren(art, ziel) SELECT 'buch', {zeile}.ziel_id WHERE {zeile}.art = 'buch' "
@@ -178,7 +181,7 @@ CREATE TABLE IF NOT EXISTS umzug_kopie (             -- neues Gerät: Originale 
     stand TEXT NOT NULL DEFAULT 'offen',             -- offen, fertig, fehler
     text TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE IF NOT EXISTS nachfuehren (             -- Persönliches nachführen: buch (Begleiter neu), leeren (in den Papierkorb), profile
+CREATE TABLE IF NOT EXISTS nachfuehren (             -- Persönliches nachführen: buch (Begleiter neu), blaetter (ausgefüllte Seiten), leeren (in den Papierkorb), profile
     art TEXT NOT NULL,
     ziel INTEGER NOT NULL,
     seit TEXT NOT NULL DEFAULT {JETZT},              -- letzte Änderung; nachgeführt wird nach einer ruhigen Weile
@@ -193,4 +196,5 @@ CREATE TABLE IF NOT EXISTS nachfuehren (             -- Persönliches nachführe
 # Anlegen dieser Tabellen nach (core/database.py)
 SPALTEN: tuple[tuple[str, str, str], ...] = (
     ("nachfuehren", "grund", "TEXT NOT NULL DEFAULT ''"),
+    ("neuaufbau_datei", "eintragungen", "TEXT DEFAULT NULL"),      # Knoten des Begleiters eintragungen; leer: ohne (HELF-609)
 )

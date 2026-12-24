@@ -344,6 +344,8 @@ export interface Loeschfolgen {
   notizen: number;
   markierungen: number;
   etiketten: number;
+  /** Mit dem Stift ausgefüllte Buchseiten (HELF-609) */
+  blaetter: number;
   lesestand: boolean;
   vorlesestelle: boolean;
   regale: number;

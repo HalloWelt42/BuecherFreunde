@@ -72,8 +72,16 @@ def erlaubte_konten() -> set[str]:
     return weitere | ({eigener_zugang.besitzer} if eigener_zugang.besitzer else set())
 
 
+def _namen(liste: str) -> set[str]:
+    return {a.strip().lower() for a in liste.split(",") if a.strip()}
+
+
 def erlaubte_apps() -> set[str]:
-    return {a.strip().lower() for a in settings.fundus_apps.split(",") if a.strip()}
+    return _namen(settings.fundus_apps)
+
+
+def schreibende_apps() -> set[str]:
+    return _namen(settings.schreib_apps)
 
 
 class Weiche:

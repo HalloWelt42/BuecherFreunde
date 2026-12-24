@@ -34,8 +34,9 @@ export function folgensaetze(f: Loeschfolgen): string[] {
     f.notizen && anzahl(f.notizen, "Notiz", "Notizen"),
     f.markierungen && anzahl(f.markierungen, "Markierung", "Markierungen"),
     f.etiketten && anzahl(f.etiketten, "Etikett", "Etiketten"),
+    f.blaetter && anzahl(f.blaetter, "ausgefüllte Seite", "ausgefüllte Seiten"),
   ].filter((t): t is string => !!t);
-  const einzeln = eigenes.length === 1 && f.notizen + f.markierungen + f.etiketten === 1;
+  const einzeln = eigenes.length === 1 && f.notizen + f.markierungen + f.etiketten + f.blaetter === 1;
   if (eigenes.length) aus.push(`${aufzaehlung(eigenes)} ${einzeln ? "geht" : "gehen"} verloren.`);
   if (f.lesestand && f.vorlesestelle) aus.push("Der Lesestand und die Stelle, an der das Vorlesen stehen blieb, gehen verloren.");
   else if (f.lesestand) aus.push("Der Lesestand geht verloren.");

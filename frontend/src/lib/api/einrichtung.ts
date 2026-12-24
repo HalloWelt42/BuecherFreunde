@@ -280,6 +280,8 @@ export interface Persoenlichfolgen {
   notizen: number;
   markierungen: number;
   etiketten: number;
+  /** Mit dem Stift ausgefüllte Buchseiten (HELF-609) */
+  blaetter: number;
   private: number;
   freigaben: number;
   stand: string;

@@ -357,6 +357,7 @@ class Loeschfolgen(BaseModel):
     notizen: int
     markierungen: int
     etiketten: int
+    blaetter: int                                            # ausgefüllte Buchseiten (HELF-609)
     lesestaende: int                                         # Bücher mit Lesestand, Favorit, Sternen oder Lesesofa
     vorlesestellen: int
     fassungen_gelesen: int                                   # Lesestände in Übersetzungen

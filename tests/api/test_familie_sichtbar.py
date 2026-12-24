@@ -49,7 +49,7 @@ async def _bestand(client, test_db) -> tuple[Familie, dict]:
 def _wege_mit_buch() -> list[tuple[str, str]]:
     wege = []
     for r in app.routes:
-        if isinstance(r, APIRoute) and not r.path.startswith("/api/v1/fundus"):
+        if isinstance(r, APIRoute) and not r.path.startswith(("/api/v1/fundus", "/api/v1/schreiben")):      # eigene Tests mit App-Schlüssel
             namen = set(re.findall(r"{(\w+)(?::\w+)?}", r.path))
             if namen & (BUCH_IM_PFAD | {"fid"}):
                 wege += [(art, r.path) for art in sorted(r.methods)]

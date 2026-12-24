@@ -20,6 +20,7 @@ from pathlib import PurePosixPath
 from backend.app.ablage import auszug, persoenlich
 from backend.app.ablage.auszug import Angaben
 from backend.app.ablage.persoenlich import Persoenliches
+from backend.app.eintragungen import begleiter as blaetter
 from backend.app.ablage.wolke import wolke
 from backend.app.annahme.eintragen import autoren_verknuepfen
 from backend.app.core.config import settings
@@ -64,9 +65,9 @@ async def _durch(knoten: str, pfad: str) -> AsyncIterator[dict]:
 
 
 async def _sammeln(pfad: str) -> tuple[list[dict], dict[str, dict[str, str]]]:
-    """Die Originale und je Rolle (`auszug`, `persoenlich`) ihre Begleiter, aus einem Durchgang durch die Liste."""
+    """Die Originale und je Rolle (`auszug`, `persoenlich`, `eintragungen`) ihre Begleiter, aus einem Durchgang durch die Liste."""
     ordner = await ordner_finden(pfad)
-    originale, begleiter = [], {"auszug": {}, persoenlich.ROLLE: {}}
+    originale, begleiter = [], {"auszug": {}, persoenlich.ROLLE: {}, blaetter.ROLLE: {}}
     async for k in _durch(ordner["id"], f"{settings.ablage_ordner}/{pfad}".rstrip("/")):
         if k.get("rolle") in begleiter and k.get("haupt_id"):
             begleiter[k["rolle"]][k["haupt_id"]] = k["id"]
@@ -85,10 +86,10 @@ async def ordner_pruefen(pfad: str) -> Ordnerpruefung:
     originale, begleiter = await _sammeln(pfad)
     auszuege = begleiter["auszug"]
     for k in originale:
-        await db.execute("INSERT INTO neuaufbau_datei(knoten, name, pfad, groesse, sha256, auszug, persoenlich) VALUES (?, ?, ?, ?, ?, ?, ?) "
-                         "ON CONFLICT(knoten) DO UPDATE SET auszug = excluded.auszug, persoenlich = excluded.persoenlich WHERE stand = 'offen'",
+        await db.execute("INSERT INTO neuaufbau_datei(knoten, name, pfad, groesse, sha256, auszug, persoenlich, eintragungen) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                         "ON CONFLICT(knoten) DO UPDATE SET auszug = excluded.auszug, persoenlich = excluded.persoenlich, eintragungen = excluded.eintragungen WHERE stand = 'offen'",
                          (k["id"], k["name"], k["pfad"], k.get("groesse") or 0, k.get("sha256") or "", auszuege.get(k["id"]),
-                          begleiter[persoenlich.ROLLE].get(k["id"])))
+                          begleiter[persoenlich.ROLLE].get(k["id"]), begleiter[blaetter.ROLLE].get(k["id"])))
     await db.commit()
     pruefsummen = [k.get("sha256") for k in originale if k.get("sha256")]
     schon = 0
@@ -273,6 +274,7 @@ class Neuaufbau(Auftrag):
             return True
         gelesen = auszug.lesen(await wolke.inhalt(e["auszug"])) if e["auszug"] else None
         je = await _persoenliches_lesen(e, gelesen)
+        seiten = blaetter.lesen(await wolke.inhalt(e["eintragungen"])) if e["eintragungen"] else None
         volltext = gelesen.dateien.get("fulltext.txt", b"").decode("utf-8", "replace") if gelesen else ""
         if gelesen:
             await asyncio.to_thread(auszug.dateien_ablegen, sha, gelesen, False)
@@ -284,9 +286,9 @@ class Neuaufbau(Auftrag):
                              (sha, e["knoten"], e["name"], e["pfad"], e["groesse"], e["auszug"]))
             if gelesen and gelesen.angaben:
                 await _kategorien(buch, gelesen.angaben.kategorien)
-            if await _persoenliches(buch, je, abbildung):
+            if await _persoenliches(buch, je, abbildung) | (seiten is not None and await blaetter.einspielen(buch, seiten, abbildung)):
                 teile.append("persoenliches")
-            await db.execute("DELETE FROM nachfuehren WHERE art = 'buch' AND ziel = ?", (buch,))      # steht schon so in der Kellerwolke
+            await db.execute("DELETE FROM nachfuehren WHERE art IN ('buch', 'blaetter') AND ziel = ?", (buch,))      # steht schon so in der Kellerwolke
             await db.execute("UPDATE neuaufbau_datei SET stand = 'fertig', book_id = ?, teile = ?, text = ? WHERE knoten = ?",
                              (buch, " ".join(teile), "" if gelesen else "ohne Auszug", e["knoten"]))
         return True

@@ -7,6 +7,8 @@ Marken in `nachfuehren`:
   Vorlesestelle, "privat" oder eine Freigabe ändern. Nach einer ruhigen Weile ohne neue Änderung (`PERSOENLICH_RUHE_S`) bekommt
   sein Begleiter einmal eine neue Version, höchstens `PERSOENLICH_JE_RUNDE` je Runde mit `PERSOENLICH_ABSTAND_S` Pause; viele
   Änderungen an einem Buch, etwa der Lesestand beim Lesen, werden so ein Schreiben.
+- `blaetter`: ausgefüllte Buchseiten (HELF-609) in ihrem eigenen Begleiter `eintragungen` (eintragungen/begleiter.py); sie sind
+  viel größer als das übrige Persönliche und kommen nur neu, wenn sich an einem Blatt etwas ändert.
 - `profile`: die Datei der Profile.
 - `leeren`: Ausschalten mit Entfernen: der Begleiter kommt in den Papierkorb der Kellerwolke (dort zurückzuholen), ein alter Auszug,
   der bis BF-81 Persönliches trug, wird ohne neu geschrieben.
@@ -28,6 +30,7 @@ from backend.app.ablage.wolke import WolkeFehler, wolke
 from backend.app.core import einstellungen
 from backend.app.core.config import settings
 from backend.app.core.database import db
+from backend.app.eintragungen import begleiter as blaetter
 from backend.app.einrichtung import profildatei
 from backend.app.einrichtung.modelle import Auftragsstand, Persoenlichfolgen, ProfilZahl, Teil
 from backend.app.einrichtung.zustand import Einrichtungsfehler, jetzt
@@ -39,7 +42,7 @@ IN_DER_WOLKE = "SELECT b.id FROM books b JOIN ablage_datei a ON a.hash = b.hash"
 # je Profil und Buch, wo es Persönliches gibt (dieselben Tabellen wie in ablage/persoenlich.py)
 JE_BUCH = ("SELECT profil_id, book_id FROM user_book_data UNION SELECT profil_id, buch_id FROM vorlesestelle UNION SELECT profil_id, book_id "
            "FROM book_notes UNION SELECT profil_id, book_id FROM book_highlights UNION SELECT profil_id, book_id FROM book_labels UNION "
-           "SELECT profil_id, book_id FROM buch_privat UNION SELECT profil_id, ziel_id FROM freigabe WHERE art = 'buch'")
+           "SELECT profil_id, book_id FROM buch_privat UNION SELECT profil_id, book_id FROM buch_eintragung UNION SELECT profil_id, ziel_id FROM freigabe WHERE art = 'buch'")
 
 
 def _grenze() -> str:
@@ -50,6 +53,9 @@ async def merken(art: str) -> int:
     """Jedes Buch, zu dem es Persönliches gibt, bekommt eine Marke dieser Art (sofort fällig), dazu die Datei der Profile."""
     c = await db.execute(f"INSERT INTO nachfuehren(art, ziel, seit) SELECT DISTINCT ?, book_id, '' FROM ({JE_BUCH}) WHERE true "
                          "ON CONFLICT(art, ziel) DO UPDATE SET seit = ''", (art,))
+    if art == "buch":
+        await db.execute("INSERT INTO nachfuehren(art, ziel, seit) SELECT DISTINCT 'blaetter', book_id, '' FROM buch_eintragung WHERE true "
+                         "ON CONFLICT(art, ziel) DO UPDATE SET seit = ''")
     await db.execute("INSERT INTO nachfuehren(art, ziel, seit) VALUES ('profile', 0, '') ON CONFLICT(art, ziel) DO UPDATE SET seit = ''")
     await db.commit()
     return c.rowcount
@@ -116,8 +122,13 @@ class Nachfuehren:
             groesse = await persoenlich.schreiben(original, buch, file_hash)
             self.bytes += groesse
             return groesse > 0
-        if k := await persoenlich.knoten(original):            # leeren
-            await wolke.papierkorb(k)
+        if art == "blaetter":
+            groesse = await blaetter.schreiben(original, buch, file_hash)
+            self.bytes += groesse
+            return groesse > 0
+        for k in (await persoenlich.knoten(original), await blaetter.knoten(original)):            # leeren
+            if k:
+                await wolke.papierkorb(k)
         kennung = await wolke.auszug_schreiben(original, await auszug.bauen(buch, file_hash))
         await db.execute("UPDATE ablage_datei SET begleiter = ? WHERE hash = ?", (kennung, file_hash))
         return True
@@ -130,8 +141,8 @@ class Nachfuehren:
         an = await persoenlich.an()
         grenze = jetzt() if sofort else _grenze()
         if not an:
-            await db.execute("DELETE FROM nachfuehren WHERE art IN ('buch', 'profile')")
-        await db.execute(f"DELETE FROM nachfuehren WHERE art IN ('buch', 'leeren') AND ziel NOT IN ({IN_DER_WOLKE})")   # nur auf dem Gerät
+            await db.execute("DELETE FROM nachfuehren WHERE art IN ('buch', 'blaetter', 'profile')")
+        await db.execute(f"DELETE FROM nachfuehren WHERE art IN ('buch', 'blaetter', 'leeren') AND ziel NOT IN ({IN_DER_WOLKE})")   # nur auf dem Gerät
         await db.commit()
         self.laeuft, self.grund = True, ""
         self.begonnen = self.begonnen or jetzt()
@@ -143,7 +154,7 @@ class Nachfuehren:
                 await db.commit()
             zeilen = await db.fetch_all(
                 "SELECT n.art, n.ziel, n.seit, b.hash, a.knoten FROM nachfuehren n JOIN books b ON b.id = n.ziel JOIN ablage_datei a ON a.hash = b.hash "
-                "WHERE n.art IN ('buch', 'leeren') AND n.seit <= ? ORDER BY n.seit, n.ziel LIMIT ?", (grenze, settings.persoenlich_je_runde))
+                "WHERE n.art IN ('buch', 'blaetter', 'leeren') AND n.seit <= ? ORDER BY n.seit, n.ziel LIMIT ?", (grenze, settings.persoenlich_je_runde))
             for z in zeilen:
                 try:
                     if await self._ein_buch(z["art"], z["ziel"], z["hash"], z["knoten"]):
@@ -169,7 +180,7 @@ class Nachfuehren:
         return n
 
     async def stand(self) -> Auftragsstand:
-        offen = (await db.fetch_one("SELECT COUNT(DISTINCT ziel) AS n FROM nachfuehren WHERE art IN ('buch', 'leeren')"))["n"]
+        offen = (await db.fetch_one("SELECT COUNT(DISTINCT ziel) AS n FROM nachfuehren WHERE art IN ('buch', 'blaetter', 'leeren')"))["n"]
         art = "laeuft" if self.laeuft else "pause" if offen and self.grund else "wartet" if offen else "fertig"
         return Auftragsstand(art="nachfuehren", was=WAS, stand=art, gesamt=offen + self.geschrieben, fertig=self.geschrieben,
                              teile=[Teil(schluessel="buecher", name="Bücher", gesamt=offen + self.geschrieben, fertig=self.geschrieben),
@@ -203,6 +214,7 @@ async def folgen() -> Persoenlichfolgen:
         "notizen": f"SELECT 1 FROM book_notes WHERE book_id IN ({IN_DER_WOLKE})",
         "markierungen": f"SELECT 1 FROM book_highlights WHERE book_id IN ({IN_DER_WOLKE})",
         "etiketten": f"SELECT 1 FROM book_labels WHERE book_id IN ({IN_DER_WOLKE})",
+        "blaetter": f"SELECT 1 FROM buch_eintragung WHERE book_id IN ({IN_DER_WOLKE})",
         "private": f"SELECT 1 FROM buch_privat WHERE book_id IN ({IN_DER_WOLKE})",
         "freigaben": f"SELECT 1 FROM freigabe WHERE art = 'buch' AND ziel_id IN ({IN_DER_WOLKE})",
     }

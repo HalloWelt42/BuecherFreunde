@@ -47,11 +47,13 @@
     darstellung: Snippet;
     /** Knöpfe des Formats in der Leiste oben, vor Schrift, Papier, Ansicht; nur am Rechner (BF-126) */
     leiste?: Snippet;
+    /** Die Haupttaste des Formats, ganz rechts in der Leiste oben; nicht am Telefon (HELF-609) */
+    haupttaste?: Snippet;
     fuss: Snippet;
     treffer?: Snippet;
     children: Snippet;
   }
-  let { sitzung, papier = "normal", grund, tinte, art, onart, satz = true, bereit, onzurueck, onabwahl, darstellung, leiste = undefined, fuss, treffer = undefined, children }: Eigenschaften = $props();
+  let { sitzung, papier = "normal", grund, tinte, art, onart, satz = true, bereit, onzurueck, onabwahl, darstellung, leiste = undefined, haupttaste = undefined, fuss, treffer = undefined, children }: Eigenschaften = $props();
 
   /** Seitenrand der Bühne (--rand-seite) */
   const RAND_SEITE = 16;
@@ -140,6 +142,7 @@
       </span>
       {#if leiste}<span class="nur-breit reihe">{@render leiste()}</span>{/if}
       <Knopf text="Schrift, Papier, Ansicht" symbol="font" nur frei klein gesperrt={!bereit} gedrueckt={sitzung.feld === "darstellung"} onclick={() => sitzung.schalteFeld("darstellung")} />
+      {#if haupttaste && bereit && !schale.telefon}{@render haupttaste()}{/if}
     </div>
   {/if}
 

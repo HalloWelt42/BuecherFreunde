@@ -100,6 +100,7 @@
       f.notizen && anzahl(f.notizen, "Notiz", "Notizen"),
       f.markierungen && anzahl(f.markierungen, "Markierung", "Markierungen"),
       f.etiketten && anzahl(f.etiketten, "Etikett", "Etiketten"),
+      f.blaetter && anzahl(f.blaetter, "ausgefüllte Seite", "ausgefüllte Seiten"),
       f.lesestaende && anzahl(f.lesestaende, "Lesestand", "Lesestände"),
       f.vorlesestellen && anzahl(f.vorlesestellen, "Vorlesestelle", "Vorlesestellen"),
       f.fassungen_gelesen && anzahl(f.fassungen_gelesen, "Lesestand in Übersetzungen", "Lesestände in Übersetzungen"),

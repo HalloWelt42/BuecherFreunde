@@ -115,6 +115,20 @@ PERSOENLICH: tuple[Form, ...] = (
         "grund TEXT NOT NULL DEFAULT ''",            # bei fehler: warum, in Klartext
         f"gestellt_am TEXT NOT NULL DEFAULT {JETZT}",
     ), indizes=("CREATE INDEX IF NOT EXISTS idx_buch_frage ON buch_frage(profil_id, book_id)",)),
+    Form("buch_eintragung", (                        # HELF-609: mit dem Stift ausgefüllte Buchseiten, je Durchgang ein Blatt
+        "id TEXT PRIMARY KEY",                       # UUID
+        PROFIL,
+        "book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE",
+        "seite INTEGER NOT NULL",                    # Dateiseite ab 1
+        "pfad TEXT NOT NULL",                        # Ordner und Name in Klartext; bleibt, auch wenn das Buch umbenannt wird
+        "inhalt TEXT NOT NULL",                      # das Blatt, wie Klartext es schreibt (eintragungen/blatt.py)
+        "fassung TEXT NOT NULL",                     # Prüfsumme des Inhalts
+        "striche INTEGER NOT NULL DEFAULT 0",
+        f"angelegt_am TEXT NOT NULL DEFAULT {JETZT}",
+        f"geaendert_am TEXT NOT NULL DEFAULT {JETZT}",
+        "geloescht_am TEXT DEFAULT NULL",            # im Papierkorb; das Blatt bleibt
+    ), indizes=("CREATE INDEX IF NOT EXISTS idx_buch_eintragung ON buch_eintragung(profil_id, book_id, seite)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_buch_eintragung_pfad ON buch_eintragung(profil_id, pfad)")),
     Form("user_book_data", (
         PROFIL,
         "book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE",

@@ -21,6 +21,7 @@ class Anschluesse(BaseModel):
     nachschlag_art: str               # "nachschlag" (Hausdienst), "netz" (öffentliches Lexikon) oder leer
     ki: bool                          # Leitstelle für Einordnung und Vorprüfung
     vorlesen: bool                    # Vertonung (BF-14); die Stimme des Geräts geht immer, als ausdrückliche Wahl
+    ausfuellen: bool                  # Buchseiten mit dem Stift ausfüllen (Klartext); vorhandene Eintragungen sind immer zu sehen
     ausfuehren: bool                  # Sandbox der Codeschmiede für Codestellen (Taste und Fenster); die Erkennung läuft immer
 
 
@@ -28,4 +29,4 @@ def anschluesse() -> Anschluesse:
     lexikon = nachschlagen.lexikon()
     return Anschluesse(ablage="kellerwolke" if wolke.bereit else "geraet", anmeldung="kellerwolke" if settings.kellerwolke_url else "eigen",
                        bedeutung=bool(settings.fundus_url), assistent=settings.assistent_url, nachschlag=lexikon.adresse if lexikon else "", nachschlag_art=lexikon.art if lexikon else "", ki=ki.bereit, vorlesen=vertonung.bereit(),
-                       ausfuehren=bool(settings.codeschmiede_url.strip()))
+                       ausfuellen=bool(settings.klartext_url.strip()), ausfuehren=bool(settings.codeschmiede_url.strip()))

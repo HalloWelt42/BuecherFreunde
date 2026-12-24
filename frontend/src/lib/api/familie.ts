@@ -231,6 +231,8 @@ export interface Profilfolgen {
   notizen: number;
   markierungen: number;
   etiketten: number;
+  /** Mit dem Stift ausgefüllte Buchseiten (HELF-609) */
+  blaetter: number;
   /** Bücher mit Lesestand, Favorit, Sternen oder Lesesofa */
   lesestaende: number;
   vorlesestellen: number;

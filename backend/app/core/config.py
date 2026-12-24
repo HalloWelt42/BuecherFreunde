@@ -185,6 +185,11 @@ class Settings(BaseSettings):
     kellerwolke_schluessel_datei: str = ""   # eigener App-Zugang der Kellerwolke (Datei, Modus 0600)
     anmeldung_konten: str = ""        # weitere Konten der Kellerwolke, die die App nutzen dürfen (kommagetrennt)
     fundus_apps: str = "Fundus"       # Kommagetrennte Namen der Apps, die den Bestand lesen dürfen
+    # Buchseiten ausfüllen (HELF-609): Adresse von Klartext; leer: die Fähigkeit fehlt, vorhandene Eintragungen bleiben zu sehen
+    klartext_url: str = ""
+    klartext_bereich: str = "buecherfreunde:5b0c7a52-6f1e-4d5b-9a35-b0c5e17e0609"       # der Bereich der Buchseiten in Klartext, dort fest
+    schreib_apps: str = "Klartext"    # Kommagetrennte Namen der Apps, die Eintragungen lesen und schreiben dürfen (api/schreiben.py)
+    eintragung_bis_mb: int = Field(default=40, ge=1)          # so groß darf ein ausgefülltes Blatt werden
 
     # Sicherungsregel (backend/app/services/sicherung.py): regelmäßig nur, wenn die jüngste älter ist als
     # sicherung_abstand_tage, vor dem Aktualisieren nur, wenn sie älter ist als sicherung_vor_ausrollen_ab_stunden; nie

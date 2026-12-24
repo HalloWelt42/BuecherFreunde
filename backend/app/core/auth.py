@@ -11,7 +11,7 @@ from fastapi import Depends, HTTPException, Request, status
 from appkern.anmeldung import AnmeldungsFehler, Konto
 from appkern.anmeldung.api import COOKIE
 
-from backend.app.core.anmeldung import anmeldung, eigener_zugang, erlaubte_apps
+from backend.app.core.anmeldung import anmeldung, eigener_zugang, erlaubte_apps, schreibende_apps
 from backend.app.core.fehlerantworten import MitCode
 from backend.app.familie import profile as familie_profile, rechte, sichtbar, sitzung
 from backend.app.familie.modelle import Profil
@@ -113,16 +113,22 @@ def braucht(faehigkeit: str, *, inhalt: bool = False):
     return pruefen
 
 
-async def app_pruefen(request: Request) -> Konto:
-    """Eine andere App mit ihrem App-Schlüssel der Kellerwolke, die laut `FUNDUS_APPS` den Bestand lesen darf."""
+async def _app(request: Request, erlaubt: set[str], was: str) -> Konto:
+    """Eine andere App mit ihrem App-Schlüssel der Kellerwolke, wenn sie zu den erlaubten gehört."""
     await eigener_zugang.erfragen()              # das Konto, dem BücherFreunde gehört, muss bekannt sein
     token = _aus_kopf(request)
     if not token.startswith("kw_app_"):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "App-Schlüssel der Kellerwolke erwartet",
                             headers={"WWW-Authenticate": "Bearer"})
     konto = await _konto(token)
-    if (konto.app or "").lower() not in erlaubte_apps():
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Die App {konto.app or 'ohne Namen'} darf den Bestand nicht lesen")
+    if (konto.app or "").lower() not in erlaubt:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Die App {konto.app or 'ohne Namen'} darf {was}")
+    return konto
+
+
+async def app_pruefen(request: Request) -> Konto:
+    """Eine App, die laut `FUNDUS_APPS` den Bestand lesen darf."""
+    konto = await _app(request, erlaubte_apps(), "den Bestand nicht lesen")
     try:
         await sichtbar.pfad_pruefen(sichtbar.APPS, request.path_params)       # private Bücher gibt es für Apps nicht
     except sichtbar.Verborgen as f:
@@ -130,4 +136,16 @@ async def app_pruefen(request: Request) -> Konto:
     return konto
 
 
-__all__ = ["app_pruefen", "braucht", "profil", "sicht", "sicht_inhalt", "verify_konto", "verify_konto_inhalt", "verify_token", "verify_token_inhalt"]
+async def schreib_app(request: Request) -> Profil:
+    """Eine App, die laut `SCHREIB_APPS` Eintragungen in Buchseiten schreiben darf (HELF-609). Sie arbeitet für das erste Profil
+    Verwaltung, dem das Konto gehört, mit seiner Sicht auf die Bücher."""
+    await _app(request, schreibende_apps(), "keine Buchseiten beschreiben")
+    p = await familie_profile.erste_verwaltung()
+    try:
+        await sichtbar.pfad_pruefen(sichtbar.Sicht.von(p), request.path_params)
+    except sichtbar.Verborgen as f:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f.meldung) from f
+    return p
+
+
+__all__ = ["schreib_app", "app_pruefen", "braucht", "profil", "sicht", "sicht_inhalt", "verify_konto", "verify_konto_inhalt", "verify_token", "verify_token_inhalt"]

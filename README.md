@@ -48,6 +48,7 @@ Selbst gehostete Buchverwaltung für 50.000+ Bücher. Läuft per Docker auf Rasp
 - **Reader**: PDF mit TextLayer (Textauswahl, Markierungen), EPUB mit foliate-js, Markdown
 - **Suche**: FTS5 Volltextsuche mit Snippets und Hervorhebung
 - **Markierungen**: Farbige Textmarkierungen mit Notizen (PDF + EPUB)
+- **Ausfüllen**: Buchseiten mit dem Stift ausfüllen, etwa in Übungsheften, mit mehreren Durchgängen; das PDF bleibt unverändert
 - **Notizen**: Buchnotizen mit Seitenreferenz, Schnellnotiz-Pad
 - **Gutenberg**: Gemeinfreie Bücher direkt von Project Gutenberg importieren
 - **Metadaten**: Open Library, Google Books, Wikipedia/Wikidata
@@ -162,6 +163,7 @@ Alles hier ist freiwillig. Fehlt ein Anschluss, fehlt nur seine Fähigkeit, und 
 | Assistent | `ASSISTENT_URL` | kein Gespräch über Stellen |
 | Nachschlag (Lexika, Handbücher) | `NACHSCHLAG_URL` | Nachschlagen im öffentlichen Lexikon im Netz (`WIKIPEDIA_ENABLED`), abgeschaltet keins |
 | Codeschmiede (Sandbox) | `CODESCHMIEDE_URL`, dazu `CODESTELLEN_JE_RUNDE`, `VORPRUEFUNG_ABSTAND_S` | Codestellen werden erkannt, aber nicht ausgeführt (docs/neubau/AUSFUEHREN.md) |
+| Klartext (Handschrift) | `KLARTEXT_URL`, `SCHREIB_APPS` | keine Taste zum Ausfüllen einer Seite; vorhandene Eintragungen bleiben zu sehen (docs/neubau/EINTRAGUNGEN.md) |
 | Leitstelle (KI) | `LEITSTELLE_ADRESSE`, `LEITSTELLE_SCHLUESSEL_DATEI`, `KI_MODELL` | Einordnen von Hand, Vorprüfung der Codestellen nur per Lauf (docs/LEITSTELLE.md) |
 | Vertonung (Vorlesen, Ansagen) | `VERTONUNG_URL` und der App-Zugang der Kellerwolke | vorgelesen wird mit den Stimmen des Geräts (docs/neubau/STIMMEN.md) |
 | Texterkennung (Programm im Abbild) | `TEXTERKENNUNG_SPRACHEN`, `TEXTERKENNUNG_KERNE` | Seiten eingescannter Bücher bleiben Bilder, die Textansicht weist auf das Original hin (docs/neubau/TEXTERKENNUNG.md) |
@@ -299,7 +301,8 @@ Konto der Kellerwolke (Passwort oder Gerät mit Code koppeln) über den Anmeldeb
 Ordner `zugang/` wird nach `/app/zugang` eingebunden. Anmelden darf das Konto, dem der Zugang gehört.
 
 Für Fundus gibt es den Anbieterweg `GET /api/v1/fundus/{steckbrief,suche,inhalt/{buch},bestand,umschlag/{buch}}`,
-nur mit dem App-Schlüssel der Kellerwolke einer App aus `FUNDUS_APPS`.
+nur mit dem App-Schlüssel der Kellerwolke einer App aus `FUNDUS_APPS`. Klartext liest und schreibt ausgefüllte Buchseiten über
+`/api/v1/schreiben`, ebenso mit seinem App-Schlüssel (`SCHREIB_APPS`).
 
 Alle anderen Endpunkte unter `/api/` brauchen eine Anmeldung (Kopf `Authorization: Bearer` oder `X-Kellerwolke-Sitzung`):
 
