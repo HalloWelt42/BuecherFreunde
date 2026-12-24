@@ -9,4 +9,5 @@ Das Buch, die Seite, der Durchgang und die Tinte gehören hierher. Geschrieben w
 - `seitenbild.py`: eine Seite als Bild
 - `dienst.py`: Durchgänge anlegen, lesen, schreiben, weglegen
 - `ausgabe.py`: eine Seite mit ihren Eintragungen als PDF
+- `kontakt.py`: ob Klartext mitarbeitet, für die Lampe unter den Verbindungen
 - `begleiter.py`: die Blätter eines Buchs neben seinem Original in der Kellerwolke"""

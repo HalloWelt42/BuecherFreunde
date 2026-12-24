@@ -13,6 +13,7 @@ from appkern.anmeldung.api import COOKIE
 
 from backend.app.core.anmeldung import anmeldung, eigener_zugang, erlaubte_apps, schreibende_apps
 from backend.app.core.fehlerantworten import MitCode
+from backend.app.eintragungen import kontakt
 from backend.app.familie import profile as familie_profile, rechte, sichtbar, sitzung
 from backend.app.familie.modelle import Profil
 from backend.app.familie.stufen import stufenbuch
@@ -140,6 +141,7 @@ async def schreib_app(request: Request) -> Profil:
     """Eine App, die laut `SCHREIB_APPS` Eintragungen in Buchseiten schreiben darf (HELF-609). Sie arbeitet für das erste Profil
     Verwaltung, dem das Konto gehört, mit seiner Sicht auf die Bücher."""
     await _app(request, schreibende_apps(), "keine Buchseiten beschreiben")
+    kontakt.gemeldet()
     p = await familie_profile.erste_verwaltung()
     try:
         await sichtbar.pfad_pruefen(sichtbar.Sicht.von(p), request.path_params)

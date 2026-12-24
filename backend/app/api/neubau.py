@@ -15,6 +15,7 @@ from backend.app.familie import sichtbar
 from backend.app.familie.sichtbar import Sicht
 from backend.app.core.config import settings
 from backend.app.core.database import db
+from backend.app.eintragungen import kontakt
 from backend.app.services import bedeutung, gespraech, nachschlagen
 from backend.app.services.ausfuehren import NICHT_ZUGELASSEN, sandbox
 from backend.app.services.ki import ki
@@ -74,6 +75,11 @@ async def _nachschlag(lexikon: Lexikon) -> dict:
     return {"kennung": "nachschlag", "name": "Nachschlag" if lexikon.art == "nachschlag" else "Lexikon im Netz", "stand": farbe, "text": text}
 
 
+async def _klartext() -> dict:
+    farbe, text = kontakt.stand()
+    return {"kennung": "klartext", "name": "Klartext", "stand": farbe, "text": text}
+
+
 FRIST_S = 8.0                     # so lange darf eine Prüfung dauern; die Liste wartet nie auf einen hängenden Dienst
 
 
@@ -104,6 +110,8 @@ async def verbindungen(_=Depends(verify_token)):
         pruefungen.append(("fundus", "Fundus", bedeutung.stand()))
     if a.ausfuehren:
         pruefungen.append(("codeschmiede", "Codeschmiede", _codeschmiede()))
+    if a.ausfuellen:
+        pruefungen.append(("klartext", "Klartext", _klartext()))
     if settings.leitstelle_adresse.strip():
         pruefungen.append(("leitstelle", "Leitstelle", _leitstelle()))
     if settings.assistent_url:

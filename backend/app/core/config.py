@@ -189,6 +189,7 @@ class Settings(BaseSettings):
     klartext_url: str = ""
     klartext_bereich: str = "buecherfreunde:5b0c7a52-6f1e-4d5b-9a35-b0c5e17e0609"       # der Bereich der Buchseiten in Klartext, dort fest
     schreib_apps: str = "Klartext"    # Kommagetrennte Namen der Apps, die Eintragungen lesen und schreiben dürfen (api/schreiben.py)
+    klartext_still_bis_s: int = Field(default=60, ge=10)      # Klartext fragt alle paar Sekunden; bleibt es länger still, zeigt die Lampe es
     eintragung_bis_mb: int = Field(default=40, ge=1)          # so groß darf ein ausgefülltes Blatt werden
 
     # Sicherungsregel (backend/app/services/sicherung.py): regelmäßig nur, wenn die jüngste älter ist als

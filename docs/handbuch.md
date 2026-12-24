@@ -50,6 +50,7 @@ nach `Bücher` um. Doppel, fremde Formate und Unlesbares bleiben liegen und steh
 - Buchseiten ausfüllen (PDF, mit dem Stift am Tablet) geht über Klartext: `KLARTEXT_URL` ist seine Adresse, `SCHREIB_APPS` nennt
   die Apps, die Eintragungen schreiben dürfen; Klartext braucht umgekehrt die Adresse von BücherFreunde. Die Eintragungen liegen
   in der Datenbank und je Buch im eigenen Begleiter `eintragungen` in der Kellerwolke, die Datei des Buchs bleibt unverändert. Ohne Klartext fehlt nur die Taste.
+  Die Lampe Klartext unter den Verbindungen ist grün, solange es sich alle paar Sekunden mit seinem App-Schlüssel meldet.
 - Gescannte PDF-Bücher (Seiten nur als Bild) erkennt die App selbst: das Erkennungsprogramm mit deutschen und englischen
   Sprachdaten liegt im Abbild (`backend/Dockerfile`), Sprachen und Rechenkerne in der `.env` (`TEXTERKENNUNG_SPRACHEN`,
   `TEXTERKENNUNG_KERNE`). Der Auftrag "Texte erkennen" läuft im Hintergrund, die Seite, auf der man liest, zuerst; das

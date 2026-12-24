@@ -5,7 +5,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from backend.app.core.config import settings
-from backend.app.eintragungen import begleiter, dienst
+from backend.app.eintragungen import begleiter, dienst, kontakt
 from backend.app.main import app
 from backend.app.services.storage import get_storage_path
 from tests.api.conftest import FUNDUS_SCHLUESSEL, buch_erstellen, verwaltung
@@ -152,3 +152,20 @@ async def test_begleiter_bringt_blaetter_zurueck(client, klartext, buch, test_db
     assert await begleiter.einspielen(anderes, begleiter.lesen(abgelegt["inhalt"]), {pid: pid})
     [da] = await dienst.liste(pid, anderes)
     assert da.id == e["id"] and da.buch == anderes
+
+
+async def test_lampe_klartext_zeigt_ob_es_sich_meldet(client, klartext, buch, monkeypatch):
+    """Eine eigene Lampe unter den Verbindungen: grün nur, solange Klartext mit gültigem Schlüssel anfragt."""
+    async def lampe():
+        return next((v for v in (await client.get("/api/verbindungen")).json() if v["kennung"] == "klartext"), None)
+
+    monkeypatch.setattr(kontakt, "_zuletzt", None)
+    assert (await lampe())["stand"] == "warn"
+    assert (await client.get(WEG)).status_code == 401                        # eine Sitzung ist kein App-Schlüssel und zählt nicht
+    assert (await lampe())["stand"] == "warn"
+    await klartext.get(WEG)
+    assert await lampe() == {"kennung": "klartext", "name": "Klartext", "stand": "gut", "text": "füllt Buchseiten mit dem Stift aus"}
+    monkeypatch.setattr(kontakt, "_zuletzt", kontakt._zuletzt - 600)
+    assert await lampe() == {"kennung": "klartext", "name": "Klartext", "stand": "schlecht", "text": "meldet sich seit 10 Minuten nicht"}
+    monkeypatch.setattr(settings, "klartext_url", "")
+    assert await lampe() is None
