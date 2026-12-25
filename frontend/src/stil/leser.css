@@ -125,7 +125,7 @@
 .farbreihe { display: flex; flex-wrap: wrap; gap: .25rem; }
 .farbreihe button { width: 1.625rem; height: 1.625rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); }
 .farbreihe button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25), 0 0 0 2px rgb(var(--glas) / 1), 0 0 0 4px var(--messing); }
-.auswahlmenue { position: absolute; z-index: 8; width: max-content; max-width: min(20rem, calc(100% - 1rem)); padding: .375rem; display: grid; gap: .375rem; }
+.auswahlmenue { position: absolute; z-index: 8; width: max-content; max-width: min(20rem, calc(100% - 1rem)); padding: .375rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; }
 .auswahlmenue .stellenliste { max-height: 14rem; overflow: auto; display: grid; gap: .25rem; }
 @container app (max-width: 720px) {
   .leseleiste.oben { width: calc(100% - 1.25rem); }

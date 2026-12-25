@@ -3,7 +3,7 @@
   import { ladefehler, type Ladefehler } from "../../lib/leser/ladefehler";
   import { onDestroy, onMount, untrack } from "svelte";
   import { blaettertaste } from "../../lib/leser/blaettertasten";
-  import { nimmAuswahl } from "../../lib/leser/auswahl";
+  import { menueHaeltAuswahl, nimmAuswahl } from "../../lib/leser/auswahl";
   import { blattrand } from "../../lib/leser/blattrand.svelte";
   import { GROESSE, klemme, oderVorgabe, vorgabeThema, ZEILEN } from "../../lib/leser/darstellung";
   import { blattbreite } from "../../lib/leser/leseraum.svelte";
@@ -186,7 +186,7 @@
   function gerueckt(s: Epubstand) {
     stand = s;
     sitzung.kapitelJetzt = s.kapitelNr;
-    sitzung.auswahl = null;
+    if (!menueHaeltAuswahl()) sitzung.auswahl = null;            // die Bildschirmtastatur bricht den Text neu um
     if (bereit) merke();
     sitzung.bewegt();
   }

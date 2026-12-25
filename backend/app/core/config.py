@@ -187,6 +187,7 @@ class Settings(BaseSettings):
     fundus_apps: str = "Fundus"       # Kommagetrennte Namen der Apps, die den Bestand lesen dürfen
     # Buchseiten ausfüllen (HELF-609): Adresse von Klartext; leer: die Fähigkeit fehlt, vorhandene Eintragungen bleiben zu sehen
     klartext_url: str = ""
+    klartext_schluessel_datei: str = ""      # Schlüssel aus Klartext für Textstellen (HELF-685, Datei, Modus 0600); leer: keine Taste "Klartext"
     klartext_bereich: str = "buecherfreunde:5b0c7a52-6f1e-4d5b-9a35-b0c5e17e0609"       # der Bereich der Buchseiten in Klartext, dort fest
     schreib_apps: str = "Klartext"    # Kommagetrennte Namen der Apps, die Eintragungen lesen und schreiben dürfen (api/schreiben.py)
     klartext_still_bis_s: int = Field(default=60, ge=10)      # Klartext fragt alle paar Sekunden; bleibt es länger still, zeigt die Lampe es

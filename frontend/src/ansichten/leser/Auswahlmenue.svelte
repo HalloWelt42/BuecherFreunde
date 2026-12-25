@@ -5,7 +5,7 @@
   import { kopiere } from "../../lib/kopieren";
   import { bezugAus } from "../../lib/leser/bezug";
   import { istBereich } from "../../lib/leser/pdf/lesung.svelte";
-  import { alsZitat, type Lesesitzung } from "../../lib/leser/sitzung.svelte";
+  import { alsZitat, fundstelle, type Lesesitzung } from "../../lib/leser/sitzung.svelte";
   import { melde } from "../../lib/stand/meldungen.svelte";
   import { vorlesen } from "../../lib/stand/vorlesen.svelte";
   import { anschluesse } from "../../lib/stand/anschluesse.svelte";
@@ -13,12 +13,14 @@
   import { nachschlag } from "../../lib/stand/nachschlag.svelte";
   import Knopf from "../../lib/teile/Knopf.svelte";
   import Symbol from "../../lib/teile/Symbol.svelte";
+  import { textstellen } from "../../lib/stand/textstellen.svelte";
   import Farbreihe from "./Farbreihe.svelte";
+  import Seitenwahl from "./Seitenwahl.svelte";
 
   let { sitzung, rahmen, onabwahl }: { sitzung: Lesesitzung; rahmen: HTMLElement; onabwahl: () => void } = $props();
 
   const NOTIZEN_HOECHSTENS = 6;
-  let schritt = $state<"tun" | "notiz">("tun");
+  let schritt = $state<"tun" | "notiz" | "klartext">("tun");
   let a = $derived(sitzung.auswahl!);
   let lesung = $derived(istBereich(a) ? a.lesung : null);
   let wartet = $derived(istBereich(a) && !a.text);
@@ -36,6 +38,7 @@
 
   // Die Stimmen schon erfragen, wenn das Menü aufgeht: manche kommen erst etwas später
   $effect(() => vorlesen.pruefe());
+  $effect(() => void textstellen.pruefe());
 
   // Esc und ein Druck daneben schließen, wie bei jedem Feld (lib/flucht.ts)
   let menue: HTMLElement | undefined = $state();
@@ -61,7 +64,7 @@
 </script>
 
 <!-- Ein Druck auf das Menü darf die Auswahl im Text nicht aufheben -->
-<div class="auswahlmenue glas dicht" role="dialog" tabindex="-1" aria-label="Auswahl" bind:this={menue} bind:offsetWidth={breite} bind:offsetHeight={hoehe} style:left="{ort.links}px" style:top="{ort.oben}px" style:visibility={breite ? "visible" : "hidden"} onmousedown={(e) => e.preventDefault()}>
+<div class="auswahlmenue glas dicht" role="dialog" tabindex="-1" aria-label="Auswahl" bind:this={menue} bind:offsetWidth={breite} bind:offsetHeight={hoehe} style:left="{ort.links}px" style:top="{ort.oben}px" style:visibility={breite ? "visible" : "hidden"} onmousedown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}>
   {#if schritt === "tun"}
     {#if lesung}
       {#if lesung.stand === "offen"}<p class="lesezeile leise"><Symbol name="circle-notch" dreht />Text wird gelesen</p>
@@ -75,9 +78,12 @@
       <Knopf text="Schnellnotiz" symbol="note-sticky" klein frei gesperrt={wartet} titel="An die Schnellnotiz anhängen" onclick={() => void tun(() => sitzung.anSchnellnotiz(alsZitat(a)))} />
       <Knopf text="Schnellnotiz ersetzen" symbol="right-left" nur klein frei gesperrt={wartet} onclick={() => void tun(() => sitzung.ersetzeSchnellnotiz(alsZitat(a)))} />
       {#if sitzung.mitStellen}<Knopf text="Buchnotiz" symbol="pen" klein frei gesperrt={wartet} onclick={() => (schritt = "notiz")} />{/if}
+      {#if textstellen.bereit && sitzung.mitStellen && a.cfi}<Knopf text="Klartext" symbol="file-lines" klein frei gesperrt={wartet} titel="In eine Seite in Klartext übernehmen" onclick={() => (schritt = "klartext")} />{/if}
       {#if anschluesse.jetzt.nachschlag}<Knopf text="Nachschlagen" symbol="book-atlas" klein frei gesperrt={wartet} onclick={() => void tun(() => nachschlag.oeffne(a.text))} />{/if}
       {#if anschluesse.jetzt.assistent}<Knopf text="Assistent" symbol="comments" klein frei gesperrt={wartet} onclick={() => void tun(() => gespraech.oeffne(bezugAus(sitzung, a.text)))} />{/if}
     </div>
+  {:else if schritt === "klartext"}
+    <Seitenwahl buch={sitzung.buch.id} stelle={fundstelle(a)} onzurueck={() => (schritt = "tun")} onfertig={zu} />
   {:else}
     <div class="reihe knoepfe">
       <Knopf text="Zurück" symbol="arrow-left" nur klein frei onclick={() => (schritt = "tun")} />

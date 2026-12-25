@@ -129,6 +129,12 @@ PERSOENLICH: tuple[Form, ...] = (
         "geloescht_am TEXT DEFAULT NULL",            # im Papierkorb; das Blatt bleibt
     ), indizes=("CREATE INDEX IF NOT EXISTS idx_buch_eintragung ON buch_eintragung(profil_id, book_id, seite)",
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_buch_eintragung_pfad ON buch_eintragung(profil_id, pfad)")),
+    Form("klartext_ziel", (                          # HELF-685: zuletzt benutzte Seiten in Klartext, für die Auswahl beim Übernehmen
+        PROFIL,
+        "bereich TEXT NOT NULL",
+        "pfad TEXT NOT NULL",
+        f"benutzt_am TEXT NOT NULL DEFAULT {JETZT}",
+    ), "profil_id, bereich, pfad"),
     Form("user_book_data", (
         PROFIL,
         "book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE",

@@ -22,6 +22,7 @@ from backend.app.services.ki import ki
 from backend.app.services.lexikon import Lexikon
 from backend.app.services.storage import get_sidecar_path
 from backend.app.models.grenzen import Nr
+from backend.app.textstellen import klartext as textstellen
 from backend.app.vorlesen import stimmen as vertonung_stimmen
 
 router = APIRouter(prefix="/api", tags=["Neubau"])
@@ -80,6 +81,14 @@ async def _klartext() -> dict:
     return {"kennung": "klartext", "name": "Klartext", "stand": farbe, "text": text}
 
 
+async def _textstellen() -> dict:
+    try:
+        await textstellen.klartext.probe()
+    except textstellen.KlartextFehler as f:
+        return {"kennung": "textstellen", "name": "Textstellen in Klartext", "stand": "schlecht", "text": f.meldung}
+    return {"kennung": "textstellen", "name": "Textstellen in Klartext", "stand": "gut", "text": "übernimmt Zitate aus Büchern in Seiten"}
+
+
 FRIST_S = 8.0                     # so lange darf eine Prüfung dauern; die Liste wartet nie auf einen hängenden Dienst
 
 
@@ -112,6 +121,8 @@ async def verbindungen(_=Depends(verify_token)):
         pruefungen.append(("codeschmiede", "Codeschmiede", _codeschmiede()))
     if a.ausfuellen:
         pruefungen.append(("klartext", "Klartext", _klartext()))
+    if textstellen.bereit():
+        pruefungen.append(("textstellen", "Textstellen in Klartext", _textstellen()))
     if settings.leitstelle_adresse.strip():
         pruefungen.append(("leitstelle", "Leitstelle", _leitstelle()))
     if settings.assistent_url:

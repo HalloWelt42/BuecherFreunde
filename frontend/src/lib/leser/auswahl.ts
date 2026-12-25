@@ -3,11 +3,17 @@ import type { Textauswahl } from "./typen";
 
 const RUHE_MS = 350;
 
+/** Ein Suchfeld im Menü der Auswahl hat den Fokus und damit die Auswahl des Browsers; gemeint bleibt die Stelle im Text. */
+export function menueHaeltAuswahl(): boolean {
+  return !!document.activeElement?.closest("[data-haelt-auswahl]");
+}
+
 export function beobachteAuswahl(flaeche: HTMLElement, beschreibe: (bereich: Range) => { cfi: string; ort: string }, tun: (a: Textauswahl | null) => void): () => void {
   let gedrueckt = false;
   let uhr: ReturnType<typeof setTimeout> | undefined;
 
   const werteAus = () => {
+    if (menueHaeltAuswahl()) return;
     const wahl = getSelection();
     const text = wahl?.toString().trim() ?? "";
     const knoten = wahl?.anchorNode;

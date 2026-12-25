@@ -15,7 +15,7 @@ schluessel_orte:
   - "pi5b: `{{wurzel}}/daten/bestand/schluessel.json`, Modus 0600 (Schlüssel, die in der App eingetragen sind: Ersteinrichtung, Anschlüsse, Umzug; gelten vor den Dateien unter `zugang/`)"
   - "pi5b: `{{wurzel}}/.env` (Orte, Port, Adresse der Kellerwolke, Pfad zur Schlüsseldatei)"
 einrichten: einrichten.sh
-stand: 7990b43
+stand: 0403822
 ---
 
 # BücherFreunde (Neubau)
@@ -51,6 +51,9 @@ nach `Bücher` um. Doppel, fremde Formate und Unlesbares bleiben liegen und steh
   die Apps, die Eintragungen schreiben dürfen; Klartext braucht umgekehrt die Adresse von BücherFreunde. Die Eintragungen liegen
   in der Datenbank und je Buch im eigenen Begleiter `eintragungen` in der Kellerwolke, die Datei des Buchs bleibt unverändert. Ohne Klartext fehlt nur die Taste.
   Die Lampe Klartext unter den Verbindungen ist grün, solange es sich alle paar Sekunden mit seinem App-Schlüssel meldet.
+- Textstellen aus Büchern in eine Seite von Klartext übernehmen: `KLARTEXT_SCHLUESSEL_DATEI` nennt die Datei mit einem Schlüssel aus
+  Klartext ("Zugang für andere Programme", Lesen und Schreiben), hier `zugang/klartext.schluessel`, Modus 0600. Ohne ihn fehlt die
+  Taste "Klartext" im Buch. Die Lampe "Textstellen in Klartext" zeigt, ob der Schlüssel gilt. Aufbau in `docs/neubau/TEXTSTELLEN.md`.
 - Gescannte PDF-Bücher (Seiten nur als Bild) erkennt die App selbst: das Erkennungsprogramm mit deutschen und englischen
   Sprachdaten liegt im Abbild (`backend/Dockerfile`), Sprachen und Rechenkerne in der `.env` (`TEXTERKENNUNG_SPRACHEN`,
   `TEXTERKENNUNG_KERNE`). Der Auftrag "Texte erkennen" läuft im Hintergrund, die Seite, auf der man liest, zuerst; das
@@ -183,6 +186,8 @@ Wieder einschalten zeigt ebenso vorher, wie viele Bücher eine Datei bekommen. I
 - Gescannte Seiten bleiben Bilder: der Auftrag "Texte erkennen" in der Liste der Aufträge nennt den Grund (Programm fehlt im
   Abbild, von Hand angehalten); `/api/einrichtung/auftraege` ebenso.
 - Keine Taste "Ausfüllen": `KLARTEXT_URL` fehlt, das Buch ist kein PDF, oder das Profil ist nicht das erste der Verwaltung.
+- Keine Taste "Klartext" beim Markieren: `zugang/klartext.schluessel` fehlt oder das Profil ist nicht das erste der Verwaltung. Meldet
+  die Lampe, dass Klartext den Zugang nicht annimmt, dort einen neuen Schlüssel anlegen und die Datei ersetzen.
 - Eintragungen kommen nicht im Buch an: in Klartext unter Einstellungen, Anbindungen die Karte BücherFreunde prüfen; sie nennt den
   Grund. Was dort geschrieben ist, bleibt auf dem Gerät und geht nach, sobald die Verbindung steht.
 - Keine Taste an Codestellen: `/api/ausfuehren` nennt den Grund (Codeschmiede nicht erreichbar oder BücherFreunde nicht in

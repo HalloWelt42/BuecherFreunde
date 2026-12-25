@@ -147,6 +147,7 @@ Aufbau: `frontend/src/stil` (Marken, Glas, Schale, Teile, je Ansicht eine Datei,
 | Papier hell, Sepia, dunkel, Kontrast | Feld | ja |
 | Fundstelle aus ?q und ?stelle, nie gespeichert | Textebene | ?q ja, ?stelle nein |
 | Auswahlmenü: markieren (16 Farben), Kopieren, Vorlesen, Schnellnotiz, Buchnotiz neu, anhängen, ersetzen; schließt beim Abwählen (23) | `Auswahlmenue` | ja bis auf Vorlesen, Kopieren, Ersetzen |
+| Textstelle in Klartext übernehmen (HELF-685, Entwurf textstellen Fassung 1): Taste im Auswahlmenü und an jeder Markierung, dann Seite suchen, zuletzt benutzte zuerst, oder neue Seite; ein Tipp hängt an | `Auswahlmenue`, `Markierungskarte`, `Seitenwahl` | Tests |
 | Vorlesen: siehe unten (BF-27) | Menü oben, am Telefon im Feld, im Vollbild am Zeichen oben rechts | ja, mit nachgestelltem Sprechdienst |
 | Vollbild, mit Ersatz ohne Browservollbild: Blatt bis an alle Kanten, auch hinter Kerbe und Home-Balken, `theme-color` in Blattfarbe; nur das Zeichen zum Verlassen schwebt, 18 von links und 5 von oben, Tippfläche 44 (BF-21) | `Leserahmen`, `stand/blattgrund`, `stil/leser.css` | alle Formate, hell und dunkel, 390, 844 quer, 834, 1440; echtes Vollbild des Browsers nein |
 | Innerer Rand 0 bis 120, je Gerät gemerkt, in PDF als Text, MD, TXT, EPUB und MOBI (BF-21) | `leser/blattrand`, `Randregler` | ja |

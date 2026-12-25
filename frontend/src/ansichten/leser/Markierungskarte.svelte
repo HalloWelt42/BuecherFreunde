@@ -6,9 +6,15 @@
   import Symbol from "../../lib/teile/Symbol.svelte";
   import Knopf from "../../lib/teile/Knopf.svelte";
   import type { Markierung } from "../../lib/typen";
+  import { textstellen } from "../../lib/stand/textstellen.svelte";
+  import Menue from "../../lib/teile/Menue.svelte";
   import Farbreihe from "./Farbreihe.svelte";
+  import Seitenwahl from "./Seitenwahl.svelte";
   let { sitzung, m }: { sitzung: Lesesitzung; m: Markierung } = $props();
   let offen = $state(false);
+  let waehlt = $state(false);
+  let taste: HTMLElement | null = $state(null);
+  $effect(() => void textstellen.pruefe());
   let ort = $derived(markierungsort(m));
   // Über ein Rechteck einer gescannten Seite (BF-123): solange gelesen wird, wartet, was den Text braucht
   let liest = $derived(m.lesen?.stand === "offen");
@@ -37,6 +43,7 @@
     <Knopf text="Text kopieren" symbol="copy" nur klein frei gesperrt={liest || !m.text_snippet} onclick={() => void navigator.clipboard.writeText(markierungstext(m))} />
     <Knopf text="Vorlesen" symbol="volume-low" nur klein frei gesperrt={liest || !m.text_snippet} onclick={lies} />
     <Knopf text="An die Schnellnotiz" symbol="note-sticky" nur klein frei gesperrt={liest || !m.text_snippet} onclick={() => sitzung.anSchnellnotiz(`${ort ? `[${ort}] ` : ""}"${markierungstext(m)}"`)} />
+    {#if textstellen.bereit}<Knopf text="In Klartext übernehmen" symbol="file-lines" nur klein frei bind:element={taste} aufgeklappt={waehlt} gesperrt={liest || !m.text_snippet} onclick={() => (waehlt = !waehlt)} />{/if}
     <Knopf text="Markierung löschen" symbol="trash" nur klein frei onclick={() => void sitzung.loescheMarkierung(m)} />
   </div>
   {#if offen}
@@ -45,6 +52,9 @@
     <textarea class="eingabe" rows="2" placeholder="Notiz" aria-label="Notiz zur Markierung" value={m.label_note} oninput={(e) => sitzung.aendereMarkierung(m.id, { label_note: e.currentTarget.value })}></textarea>
   {/if}
 </div>
+{#if waehlt}
+  <Menue anker={taste} name="In Klartext übernehmen" breite="21rem" onschliessen={() => (waehlt = false)}><Seitenwahl buch={sitzung.buch.id} stelle={{ text: markierungstext(m), stelle: m.cfi_range }} onfertig={() => (waehlt = false)} /></Menue>
+{/if}
 
 <style>
   .lesend {

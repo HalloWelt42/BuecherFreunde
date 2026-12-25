@@ -14,6 +14,7 @@ import { vorlesen } from "../stand/vorlesen.svelte";
 import type { BuchEinzeln, Etikett, Markierung, Notiz } from "../typen";
 import type { Buchquelle } from "../vorlesen/typen";
 import type { Codestelle } from "../api/ausfuehren";
+import type { Fundstelle } from "../api/textstellen";
 import type { Codelage } from "./text/codeorte";
 import type { Randeintrag } from "./randmarken";
 import type { Kasten } from "./fokus";
@@ -24,6 +25,8 @@ import type { Feldname, Kapitel, Textauswahl } from "./typen";
 import { Verzoegert } from "./verzoegert";
 
 const SPIELER_MS = 3500;
+/** So viel Text hält eine Markierung höchstens (TEXTAUSZUG in models/grenzen.py) */
+export const AUSZUG_HOECHSTENS = 5000;
 /** So oft fragt die Sitzung nach, solange eine Markierung über ein Rechteck gelesen wird (BF-123) */
 export const LESEN_NACHFRAGE_MS = 2000;
 
@@ -248,7 +251,7 @@ export class Lesesitzung {
     this.stiftfarbe = farbe;
     await this.#versuche(async () => {
       const lesung = a.lesung?.id;
-      const neu = await erstelleHighlight(this.buch.id, { cfi_range: a.cfi, color: farbe, text_snippet: a.text.slice(0, 500), ...(lesung ? { lesung } : {}) });
+      const neu = await erstelleHighlight(this.buch.id, { cfi_range: a.cfi, color: farbe, text_snippet: a.text.slice(0, AUSZUG_HOECHSTENS), ...(lesung ? { lesung } : {}) });
       this.markierungen = [...this.markierungen, neu];
       this.#beobachteLesen();
       this.griffe?.zeichne();
@@ -346,6 +349,12 @@ export class Lesesitzung {
     notizblock.text = text;
     melde.gut("Schnellnotiz ersetzt");
   }
+}
+
+/** Auswahl für eine Seite in Klartext: der Ort eines EPUB steht nur in der Kurzform, "62%" */
+export function fundstelle(a: Textauswahl): Fundstelle {
+  const prozent = a.cfi.startsWith("epubcfi") ? parseInt(a.ort, 10) : NaN;
+  return { text: a.text.slice(0, AUSZUG_HOECHSTENS), stelle: a.cfi, prozent: Number.isNaN(prozent) ? null : prozent };
 }
 
 /** Auswahl mit ihrer Stelle, für Notizen */

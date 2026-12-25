@@ -10,6 +10,7 @@ Zugang nur mit dem App-Schlüssel der Kellerwolke einer App aus `SCHREIB_APPS`; 
 | DELETE /api/v1/schreiben/blaetter/{nr} | in den Papierkorb |
 | POST /api/v1/schreiben/blaetter/{nr}/zurueck | aus dem Papierkorb zurück |
 | GET /api/v1/schreiben/seite/{book_id}/{seite}?breite= | die Buchseite als Bild (WebP), in festen Breiten |
+| GET /api/v1/schreiben/textstellen?q=&anzahl= | Markierungen des Profils mit Buch, Ort und Weg zur Stelle (HELF-685) |
 """
 
 from __future__ import annotations
@@ -25,7 +26,10 @@ from backend.app.eintragungen import dienst, seitenbild
 from backend.app.eintragungen.blatt import BlattFehler
 from backend.app.eintragungen.modelle import Schreibseite
 from backend.app.familie.modelle import Profil
+from backend.app.familie.sichtbar import Sicht
 from backend.app.models.grenzen import Nr, Seiten
+from backend.app.textstellen import suche
+from backend.app.textstellen.modelle import Textstelle
 
 router = APIRouter(prefix="/api/v1/schreiben", tags=["Buchseiten beschreiben"])
 Kennung = Path(pattern=r"^[0-9a-f-]{36}$")
@@ -104,3 +108,9 @@ async def seite(book_id: Nr, seite: Seiten, breite: int = Query(1600, ge=1, le=1
     except IndexError as f:
         raise HTTPException(404, "Diese Seite gibt es im Buch nicht") from f
     return Response(daten, media_type="image/webp", headers=kopf)
+
+
+@router.get("/textstellen", response_model=list[Textstelle])
+async def textstellen(q: str = Query("", max_length=200), anzahl: int = Query(50, ge=1, le=200), p: Profil = Depends(schreib_app)) -> list[Textstelle]:
+    """Zum Einfügen in eine Seite: die passenden Markierungen, die jüngste zuerst; ohne Suchwort die jüngsten."""
+    return await suche.suchen(q, p.id, Sicht.von(p), anzahl)

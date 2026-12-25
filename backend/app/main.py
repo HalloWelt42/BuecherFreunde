@@ -44,7 +44,9 @@ from backend.app.api.notes import router as notes_router
 from backend.app.api.buchfragen import router as buchfragen_router
 from backend.app.api.eintragungen import router as eintragungen_router
 from backend.app.api.schreiben import router as schreiben_router
+from backend.app.api.textstellen import router as textstellen_router
 from backend.app.api.themen import router as themen_router
+from backend.app.textstellen.klartext import klartext
 from backend.app.themen.lauf import themenlauf
 from backend.app.buchfragen import dienst as buchfragen
 from backend.app.api.uebersetzung import router as uebersetzung_router
@@ -181,6 +183,7 @@ async def lifespan(app: FastAPI):
     await ki.schliessen()
     await bedeutung.schliessen()
     await nachschlagen.schliessen()
+    await klartext.schliessen()
     await gespraech.dienst.schliessen()
     await vertonung.verbund.schliessen()
     await wolke.schliessen()
@@ -234,6 +237,7 @@ app.include_router(notes_router)
 app.include_router(buchfragen_router)
 app.include_router(eintragungen_router)
 app.include_router(schreiben_router)
+app.include_router(textstellen_router)
 app.include_router(themen_router)
 app.include_router(search_router)
 app.include_router(uebersetzung_router)

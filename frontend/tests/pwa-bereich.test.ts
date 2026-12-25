@@ -4,6 +4,11 @@
 const dateien = import.meta.glob<string>("../public/sw.js", { query: "?raw", import: "default", eager: true });
 const code = Object.values(dateien)[0];
 
+// Das Response von Node kennt nur den Blob von Node; den von jsdom nähme es als Text "[object Blob]"
+const PUFFER: string = "node:buffer"; // als Name, denn Typen für Node hat die Oberfläche nicht
+beforeAll(async () => vi.stubGlobal("Blob", (await import(/* @vite-ignore */ PUFFER)).Blob));
+afterAll(() => vi.unstubAllGlobals());
+
 const URSPRUNG = "https://buecher.probe.test";
 const TON = `${URSPRUNG}/assets/schnurren-Probe01.mp3`;
 const GROESSE = 1000;

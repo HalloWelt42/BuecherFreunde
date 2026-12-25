@@ -2,7 +2,8 @@
 
 Zwei Orte, eine Regel: Was in der App eingetragen ist (Ersteinrichtung, Anschlüsse, Umzug), steht in ihrer eigenen
 Schlüsseldatei (`settings.schluessel_pfad`, JSON, Modus 0600, nur für den Server lesbar, nie in einer Sicherung) und gilt
-vor der Datei aus der Einrichtung (`KELLERWOLKE_SCHLUESSEL_DATEI`, `LEITSTELLE_SCHLUESSEL_DATEI`). Ohne Eintrag in der App gilt
+vor der Datei aus der Einrichtung (`KELLERWOLKE_SCHLUESSEL_DATEI`, `LEITSTELLE_SCHLUESSEL_DATEI`,
+`KLARTEXT_SCHLUESSEL_DATEI`). Ohne Eintrag in der App gilt
 die Datei der Einrichtung wie bisher. Wer einen Schlüssel braucht (Kellerwolke, Anmeldung, Leitstelle), fragt `lesen`.
 
 Kein Weg gibt einen Schlüssel zurück; hinaus geht nur `stand` (eingetragen und woher). Vorgemerkte Schlüssel (Assistent unter
@@ -28,11 +29,13 @@ ART = "buecherfreunde-schluessel/1"
 class Art(StrEnum):
     KELLERWOLKE = "kellerwolke"        # App-Zugang der Kellerwolke
     LEITSTELLE = "leitstelle"          # Schlüssel der Anwendung in der Leitstelle (KI und Sprechdienst)
+    KLARTEXT = "klartext"              # Schlüssel aus Klartext, "Zugang für andere Programme" (Textstellen, HELF-685)
     UMZUG = "umzug"                    # neues Gerät: Sitzung beim alten Gerät, um Originale zu holen
 
 
 # die Datei der Einrichtung je Art; der Umzug hat keine
-EINRICHTUNG = {Art.KELLERWOLKE: "kellerwolke_schluessel_datei", Art.LEITSTELLE: "leitstelle_schluessel_datei"}
+EINRICHTUNG = {Art.KELLERWOLKE: "kellerwolke_schluessel_datei", Art.LEITSTELLE: "leitstelle_schluessel_datei",
+               Art.KLARTEXT: "klartext_schluessel_datei"}
 
 
 class Schluesselstand(BaseModel):
