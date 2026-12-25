@@ -129,3 +129,72 @@ async def test_fehlt_die_datei_dort_schon_wird_trotzdem_geloescht(client: AsyncC
 async def test_unbekanntes_buch(client: AsyncClient, test_db, orte):
     assert (await client.get("/api/books/99999/loeschfolgen")).status_code == 404
     assert (await client.delete("/api/books/99999")).status_code == 404
+
+
+# -- mehrere auf einmal (HELF-640): derselbe Weg wie beim einzelnen Buch ---------------------------------------------------------
+
+async def _drei_buecher(test_db) -> list[int]:
+    buecher = []
+    for n in (1, 2, 3):
+        buecher.append(await buch_erstellen(test_db, hash=f"viele{n}", title=f"Band {n}", file_size=1000 * n, file_format="pdf"))
+        await test_db.execute("INSERT INTO ablage_datei (hash, knoten, name, pfad, groesse) VALUES (?, ?, ?, ?, ?)",
+                              (f"viele{n}", f"v{n}", f"Band {n}.pdf", f"Apps/BücherFreunde/Bücher/B/Band {n}.pdf", 1000 * n))
+    await test_db.commit()
+    return buecher
+
+
+async def _uebrig(test_db) -> tuple[list[int], list[str]]:
+    return ([z["id"] for z in await test_db.fetch_all("SELECT id FROM books ORDER BY id")],
+            [z["hash"] for z in await test_db.fetch_all("SELECT hash FROM ablage_datei ORDER BY hash")])
+
+
+@pytest.mark.asyncio
+async def test_mehrere_loeschen_legt_jede_datei_in_den_papierkorb(client: AsyncClient, test_db, orte, papierkorb):
+    rufe, _ = papierkorb
+    buecher = await _drei_buecher(test_db)
+    save_cover("viele1", b"jpeg")
+    antwort = await client.post("/api/books/bulk", json={"book_ids": buecher[:2], "aktion": "loeschen"})
+    assert antwort.status_code == 200 and antwort.json() == {"betroffen": 2, "aktion": "loeschen"}
+    assert rufe == [("DELETE", "/api/v1/ablage/knoten/v1"), ("DELETE", "/api/v1/ablage/knoten/v2")]
+    assert await _uebrig(test_db) == ([buecher[2]], ["viele3"])
+    assert not get_sidecar_path("viele1", "cover.jpg").exists()
+
+
+@pytest.mark.asyncio
+async def test_mehrere_loeschen_haelt_beim_ersten_fehler_an(client: AsyncClient, test_db, orte, monkeypatch):
+    """Was schon im Papierkorb liegt, ist gelöscht; das gescheiterte und die übrigen Bücher bleiben unverändert."""
+    async def rufe(_s, _art, weg, **_w):
+        if weg.endswith("/v2"):
+            raise WolkeFehler("Die Kellerwolke antwortet nicht (ConnectError)")
+        return {}
+
+    monkeypatch.setattr(Wolke, "bereit", property(lambda _s: True))
+    monkeypatch.setattr(Wolke, "rufe", rufe)
+    buecher = await _drei_buecher(test_db)
+    antwort = await client.post("/api/books/bulk", json={"book_ids": buecher, "aktion": "loeschen"})
+    assert antwort.status_code == 502
+    assert antwort.json()["detail"] == "1 von 3 Büchern gelöscht, die übrigen bleiben: Die Kellerwolke antwortet nicht (ConnectError)"
+    assert await _uebrig(test_db) == (buecher[1:], ["viele2", "viele3"])
+
+
+@pytest.mark.asyncio
+async def test_folgen_fuer_mehrere_nennen_jedes_buch(client: AsyncClient, test_db, orte):
+    buecher = await _drei_buecher(test_db)
+    allein = await _buch_mit_allem(test_db)
+    f = (await client.post("/api/books/loeschfolgen", json={"book_ids": [buecher[0], allein, 99999]})).json()
+    assert [(b["titel"], b["notizen"], b["datei"]["pfad"]) for b in f] == [
+        ("Band 1", 0, "Apps/BücherFreunde/Bücher/B/Band 1.pdf"), ("Fließband", 2, "Apps/BücherFreunde/Bücher/F/Fließband.epub")]
+
+
+@pytest.mark.asyncio
+async def test_regal_leeren_legt_die_dateien_in_den_papierkorb(client: AsyncClient, test_db, orte, papierkorb):
+    rufe, _ = papierkorb
+    buecher = await _drei_buecher(test_db)
+    regal = await kategorie_erstellen(test_db, name="Weg damit")
+    for b in buecher[:2]:
+        await test_db.execute("INSERT INTO book_categories (book_id, category_id) VALUES (?, ?)", (b, regal))
+    await test_db.commit()
+    antwort = await client.delete(f"/api/books/kategorie/{regal}/buecher")
+    assert antwort.status_code == 200 and antwort.json() == {"geloescht": 2, "kategorie_id": regal}
+    assert [w for _, w in rufe] == ["/api/v1/ablage/knoten/v1", "/api/v1/ablage/knoten/v2"]
+    assert await _uebrig(test_db) == ([buecher[2]], ["viele3"])

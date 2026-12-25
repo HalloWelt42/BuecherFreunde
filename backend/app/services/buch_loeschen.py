@@ -2,7 +2,10 @@
 
 Die Datei geht in den Papierkorb der Kellerwolke und lässt sich dort zurückholen; liegt sie nur auf dem Gerät, ist sie danach
 fort, und die Folgen sagen das. Reihenfolge: Eintrag löschen (noch nicht gebucht), Datei in den Papierkorb, buchen, erst dann
-Umschlag, Begleiter und Kopien auf dem Gerät. Scheitert der Papierkorb, rollt die Anfrage zurück und nichts ist verloren."""
+Umschlag, Begleiter und Kopien auf dem Gerät. Scheitert der Papierkorb, rollt die Anfrage zurück und nichts ist verloren.
+
+Mehrere Bücher (HELF-640) gehen denselben Weg, jedes für sich gebucht. Daran vorbei nimmt nur die Quarantäne für defekte
+Dateien ein Buch aus dem Regal (api/wartung.py)."""
 
 from __future__ import annotations
 
@@ -74,7 +77,8 @@ def _fassungsdatei(z: dict) -> Datei:
     return Datei(pfad=hier.name, groesse=hier.stat().st_size if hier.is_file() else 0, papierkorb=False)
 
 
-async def folgen(buch: int) -> Folgen | None:
+async def folgen(buch: int, *, mit_abschnitten: bool = True) -> Folgen | None:
+    """Ohne `mit_abschnitten` keine Anfrage an die Suche nach Bedeutung (bei vielen Büchern wäre es je Buch eine)."""
     z = await db.fetch_one("SELECT hash, title, author, file_size, file_name FROM books WHERE id = ?", (buch,))
     if z is None:
         return None
@@ -84,7 +88,7 @@ async def folgen(buch: int) -> Folgen | None:
     else:
         hier = await asyncio.to_thread(auf_dem_geraet, z["hash"])
         datei = Datei(pfad=hier.name, groesse=z["file_size"] or 0, papierkorb=False) if hier else None
-    stand = await bedeutung.buch_stand(buch) if anschluesse().bedeutung else None
+    stand = await bedeutung.buch_stand(buch) if mit_abschnitten and anschluesse().bedeutung else None
     return Folgen(
         titel=z["title"] or z["file_name"] or "", autor=z["author"] or "",
         notizen=await _zahl("SELECT count(*) AS n FROM book_notes WHERE book_id = ?", buch),
@@ -131,3 +135,15 @@ async def loeschen(buch: int) -> bool:
         await asyncio.to_thread(shutil.rmtree, settings.zwischen_dir / "original" / h, True)
     logger.info("Buch %d gelöscht", buch)
     return True
+
+
+async def loeschen_viele(buecher: list[int]) -> int:
+    """Eins nach dem anderen; liefert, wie viele es waren (ein fehlendes zählt nicht). Beim ersten, dessen Datei nicht in den
+    Papierkorb kam, ist Schluss: was davor kam, ist gelöscht, der Rest bleibt, wie er war."""
+    weg = 0
+    for buch in buecher:
+        try:
+            weg += await loeschen(buch)
+        except NichtGeloescht as f:
+            raise NichtGeloescht(f"{weg} von {len(buecher)} Büchern gelöscht, die übrigen bleiben: {f}") from f
+    return weg

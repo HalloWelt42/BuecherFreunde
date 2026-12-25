@@ -27,9 +27,8 @@ function dateisaetze(dateien: NonNullable<Loeschfolgen["material"]>, eins: strin
   return aus;
 }
 
-/** Nur die Folgen, die es bei diesem Buch gibt, als ganze Sätze */
-export function folgensaetze(f: Loeschfolgen): string[] {
-  const aus: string[] = [];
+/** Was jemand selbst eingetragen hat und verloren geht; leer, wenn es nichts gibt */
+export function verlustsatz(f: Pick<Loeschfolgen, "notizen" | "markierungen" | "etiketten" | "blaetter">): string {
   const eigenes = [
     f.notizen && anzahl(f.notizen, "Notiz", "Notizen"),
     f.markierungen && anzahl(f.markierungen, "Markierung", "Markierungen"),
@@ -37,7 +36,14 @@ export function folgensaetze(f: Loeschfolgen): string[] {
     f.blaetter && anzahl(f.blaetter, "ausgefüllte Seite", "ausgefüllte Seiten"),
   ].filter((t): t is string => !!t);
   const einzeln = eigenes.length === 1 && f.notizen + f.markierungen + f.etiketten + f.blaetter === 1;
-  if (eigenes.length) aus.push(`${aufzaehlung(eigenes)} ${einzeln ? "geht" : "gehen"} verloren.`);
+  return eigenes.length ? `${aufzaehlung(eigenes)} ${einzeln ? "geht" : "gehen"} verloren.` : "";
+}
+
+/** Nur die Folgen, die es bei diesem Buch gibt, als ganze Sätze */
+export function folgensaetze(f: Loeschfolgen): string[] {
+  const aus: string[] = [];
+  const verlust = verlustsatz(f);
+  if (verlust) aus.push(verlust);
   if (f.lesestand && f.vorlesestelle) aus.push("Der Lesestand und die Stelle, an der das Vorlesen stehen blieb, gehen verloren.");
   else if (f.lesestand) aus.push("Der Lesestand geht verloren.");
   else if (f.vorlesestelle) aus.push("Die Stelle, an der das Vorlesen stehen blieb, geht verloren.");

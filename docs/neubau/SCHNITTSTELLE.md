@@ -262,6 +262,10 @@ Ist der Rechner aus, gilt `verfuegbar: false` mit `grund`; die Suche nach Wörte
   datei: {pfad, groesse, papierkorb} | null, abschnitte}` was beim Löschen verloren geht (BF-60); die Sätze bildet die Oberfläche
 - `DELETE /api/books/{id}` löscht das Buch mit allem, was daran hängt; die Datei geht in den Papierkorb der Kellerwolke (dort
   zurückzuholen), liegt sie nur auf dem Gerät, ist sie fort. Kommt sie nicht in den Papierkorb: 502, das Buch bleibt unverändert
+- Mehrere Bücher (HELF-640): `POST /api/books/loeschfolgen` `{book_ids}` -> dieselben Folgen als Liste, je Buch ein Eintrag, ohne
+  `abschnitte`; fehlende und verborgene fallen weg. Gelöscht wird Buch für Buch mit `DELETE /api/books/{id}`, so sieht man den
+  Fortschritt. `POST /api/books/bulk` mit `loeschen` und `DELETE /api/books/kategorie/{id}/buecher` gehen in einer Anfrage
+  denselben Weg: beim ersten Fehler ist Schluss, 502 `"1 von 3 Büchern gelöscht, die übrigen bleiben: ..."`
 - `GET /api/config/oberflaeche` -> `{assistent: "https://..."}` Adresse des Assistenten für "Im Assistenten fragen"
 
 ## Quellen für Angaben (BF-23)
@@ -545,6 +549,7 @@ häufigsten Autor, sonst unter seinem ersten Buch in der gewählten Ordnung; bei
 |---|---|---|
 | `sammlung_zuweisen` | Sammlung | in die Sammlung; Bücher ohne Nummer in ihr kommen hinten an (bisher höchste Nummer + 1, in der Reihenfolge von `book_ids`), wer dort schon eine Nummer hat, bleibt; `betroffen` zählt geänderte |
 | `sammlung_entfernen` | - | `sammlung_id` leer, `band_nummer` leer; `betroffen` zählt die, die in einer waren |
+| `loeschen` | - | löscht die Bücher, ihre Dateien gehen in den Papierkorb der Kellerwolke (siehe `DELETE /api/books/{id}`) |
 | `kategorie_zuweisen` | Regal | wie bisher |
 | `kategorie_entfernen` | Regal | aus diesem Regal nehmen; fehlt `wert`: 400, unbekanntes Regal: 404 |
 

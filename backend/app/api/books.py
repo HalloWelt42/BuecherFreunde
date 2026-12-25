@@ -580,15 +580,32 @@ async def update_book(
     return await get_book(book_id, p)
 
 
+async def _loeschfolgen(buch: int, *, mit_abschnitten: bool = True) -> buch_loeschen.Folgen | None:
+    f = await buch_loeschen.folgen(buch, mit_abschnitten=mit_abschnitten)
+    if f is not None:
+        f.material = [buch_loeschen.Datei(pfad=m.pfad if m.ort == "kellerwolke" else m.name, groesse=m.groesse, papierkorb=m.ort == "kellerwolke")
+                      for m in await material_dienst.des_buchs(buch)]          # das Material geht mit dem Buch (BF-81)
+    return f
+
+
 @router.get("/{book_id}/loeschfolgen", response_model=buch_loeschen.Folgen)
 async def loeschfolgen(book_id: Nr, _p: Profil = Depends(braucht("loeschen"))):
     """Was verloren geht, wenn das Buch gelöscht wird (BF-60): für die Rückfrage vor dem Löschen."""
-    f = await buch_loeschen.folgen(book_id)
+    f = await _loeschfolgen(book_id)
     if f is None:
         raise HTTPException(status_code=404, detail="Buch nicht gefunden")
-    f.material = [buch_loeschen.Datei(pfad=m.pfad if m.ort == "kellerwolke" else m.name, groesse=m.groesse, papierkorb=m.ort == "kellerwolke")
-                  for m in await material_dienst.des_buchs(book_id)]          # das Material geht mit dem Buch (BF-81)
     return f
+
+
+class Buchauswahl(BaseModel):
+    book_ids: list[Nr] = Field(min_length=1, max_length=AUSWAHL_HOECHSTENS)
+
+
+@router.post("/loeschfolgen", response_model=list[buch_loeschen.Folgen])
+async def loeschfolgen_viele(wahl: Buchauswahl, p: Profil = Depends(braucht("loeschen"))):
+    """Dasselbe für mehrere Bücher (HELF-640), je Buch ein Eintrag; fehlende und verborgene fallen weg. Ohne `abschnitte`."""
+    alle = [await _loeschfolgen(b, mit_abschnitten=False) for b in await sichtbar.nur_sichtbare(Sicht.von(p), wahl.book_ids)]
+    return [f for f in alle if f is not None]
 
 
 @router.delete("/{book_id}")
@@ -630,6 +647,13 @@ FAEHIGKEIT_DER_AKTION = {"loeschen": "loeschen", "favorit": "favoriten", "zu_les
 MUSS_ES_GEBEN = frozenset({"favorit", "zu_lesen", "kategorie_zuweisen"})
 
 
+async def _loesche_viele(buecher: list[int]) -> int:
+    try:
+        return await buch_loeschen.loeschen_viele(buecher)
+    except buch_loeschen.NichtGeloescht as f:
+        raise HTTPException(status_code=502, detail=str(f)) from f
+
+
 @router.post("/bulk")
 async def bulk_action(
     action: BulkAction,
@@ -649,9 +673,7 @@ async def bulk_action(
     betroffen = 0
 
     if action.aktion == "loeschen":
-        for bid in action.book_ids:
-            betroffen += (await db.execute("DELETE FROM books WHERE id = ?", (bid,))).rowcount
-        await db.commit()
+        betroffen = await _loesche_viele(action.book_ids)
 
     elif action.aktion == "kategorie_zuweisen":
         if action.wert is None:
@@ -721,36 +743,16 @@ async def bulk_action(
 @router.delete("/kategorie/{category_id}/buecher")
 async def delete_books_by_category(
     category_id: Nr,
-    datei_loeschen: bool = Query(False, description="Auch Dateien im Speicher löschen"),
     p: Profil = Depends(braucht("loeschen")),
 ):
-    """Löscht alle Bücher einer Kategorie, die das Profil sieht.
-
-    Entfernt die Bücher aus der DB. Optional werden auch die
-    Dateien im Hash-Speicher gelöscht.
-    """
+    """Löscht alle Bücher einer Kategorie, die das Profil sieht; die Dateien gehen in den Papierkorb der Kellerwolke (HELF-640)."""
     # Bücher in dieser Kategorie finden
     bedingung, werte = Sicht.von(p).bedingung("b.id")
     rows = await db.fetch_all(
-        f"SELECT b.id, b.hash FROM books b JOIN book_categories bc ON bc.book_id = b.id WHERE bc.category_id = ? AND {bedingung}",
+        f"SELECT b.id FROM books b JOIN book_categories bc ON bc.book_id = b.id WHERE bc.category_id = ? AND {bedingung} ORDER BY b.id",
         (category_id, *werte),
     )
-    if not rows:
-        return {"geloescht": 0, "kategorie_id": category_id}
-
-    if datei_loeschen:
-        from backend.app.services.storage import delete_stored_file
-
-    for row in rows:
-        await db.execute("DELETE FROM books WHERE id = ?", (row["id"],))
-        if datei_loeschen:
-            try:
-                delete_stored_file(row["hash"])
-            except Exception:
-                pass
-    await db.commit()
-
-    return {"geloescht": len(rows), "kategorie_id": category_id}
+    return {"geloescht": await _loesche_viele([z["id"] for z in rows]), "kategorie_id": category_id}
 
 
 def _platzhalter_cover_svg(title: str, file_format: str) -> str:

@@ -21,12 +21,15 @@ export const listeBooks = (params: Parameter): Promise<BuchListe> => get("/api/b
 export const holeBuch = (id: number): Promise<BuchEinzeln> => get(`/api/books/${id}`);
 export const aehnlicheBuecher = (id: number): Promise<{ vom_autor: Buch[]; in_kategorie: Buch[] }> => get(`/api/books/${id}/aehnliche`);
 export const loeschfolgen = (id: number): Promise<Loeschfolgen> => get(`/api/books/${id}/loeschfolgen`);
+/** Dasselbe für mehrere Bücher (HELF-640), je Buch ein Eintrag; fehlende fallen weg, `abschnitte` bleibt leer */
+export const loeschfolgenViele = (ids: number[]): Promise<Loeschfolgen[]> => post("/api/books/loeschfolgen", { book_ids: ids });
 export const loescheBuch = (id: number): Promise<{ geloescht: boolean; id: number }> => del(`/api/books/${id}`);
 export const aktualisiereBuch = (id: number, daten: Record<string, unknown>): Promise<BuchEinzeln> => patch(`/api/books/${id}`, daten);
 /** Nur das aktive Profil sieht das Buch (BF-78) */
 export const setzePrivat = (id: number, privat: boolean): Promise<{ privat: boolean }> => put(`/api/books/${id}/privat`, { privat });
-/** Was POST /api/books/bulk mit mehreren Büchern tut; wert ist je nach Aktion Regal, Sammlung, Art oder ein Schalter */
-export type Sammelaktion = "loeschen" | "favorit" | "zu_lesen" | "typ_setzen" | "kategorie_zuweisen" | "kategorie_entfernen" | "sammlung_zuweisen" | "sammlung_entfernen";
+/** Was POST /api/books/bulk mit mehreren Büchern tut; wert ist je nach Aktion Regal, Sammlung, Art oder ein Schalter. Löschen
+    geht Buch für Buch (ansichten/buch/mehrere-loeschen.ts), damit der Fortschritt zu sehen ist. */
+export type Sammelaktion = "favorit" | "zu_lesen" | "typ_setzen" | "kategorie_zuweisen" | "kategorie_entfernen" | "sammlung_zuweisen" | "sammlung_entfernen";
 
 export const bulkAction = (buecher: number[], aktion: Sammelaktion, wert: unknown): Promise<{ betroffen: number }> => post("/api/books/bulk", { book_ids: buecher, aktion, wert });
 export const umschlagNeu = (id: number): Promise<any> => post(`/api/books/${id}/cover/neu-extrahieren`);

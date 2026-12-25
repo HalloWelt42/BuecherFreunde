@@ -1,6 +1,7 @@
 // Was die Vorschau (BF-80) aus der Antwort des Servers zeigt, ohne Oberfläche: Herkunft je Feld, Filter und Zahlen, Fuß,
 // Wahl beim Doppel, Zeichen einer Datei, Folgen des Verwerfens. Die Ansicht steht in ansichten/hinzu/vorschau.
 import { anzahl, groesse } from "../format";
+import { gemeinsamerOrdner } from "../pfade";
 import type { Annahmestand, Vorschaukurz } from "./typen";
 import type { Doppel, Doppelwahl, Herkunft, Verwerffolgen, Vorschau, Vorschauart, Vorschauzaehler, Vorschauzeile } from "./vorschautypen";
 
@@ -138,14 +139,7 @@ export function verwerfsaetze(f: Verwerffolgen, mitHand: boolean): string[] {
 /** Jede Datei mit ihrem Ordner in der ZIP, unter dem Ort, an dem alle liegen (gemeinsamer Ordner ihrer Pfade) */
 export function verwerfliste(f: Verwerffolgen): { titel: string; eintraege: string[] } {
   const dateien = f.dateien.filter((d) => d.wirkung !== "nichts");
-  const ordner = dateien.map((d) => d.pfad.split("/").slice(0, -1));
-  let gemeinsam = ordner[0] ?? [];
-  for (const o of ordner) {
-    let n = 0;
-    while (n < gemeinsam.length && n < o.length && gemeinsam[n] === o[n]) n++;
-    gemeinsam = gemeinsam.slice(0, n);
-  }
-  return { titel: gemeinsam.join("/"), eintraege: dateien.map((d) => [d.ordner, d.name].filter(Boolean).join("/")) };
+  return { titel: gemeinsamerOrdner(dateien.map((d) => d.pfad)), eintraege: dateien.map((d) => [d.ordner, d.name].filter(Boolean).join("/")) };
 }
 
 /** Wohin die Datei kommt, als Satz für die Angaben */
