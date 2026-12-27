@@ -17,6 +17,7 @@ import logging
 import re
 import uuid
 
+from appkern.leitstelle import als_masse
 from appkern.leitstelle.arbeit import LAUFENDE_ARBEIT
 from pydantic import BaseModel, Field
 
@@ -236,12 +237,14 @@ class Vorpruefer:
         return Vorpruefung(stand="auszug", quelle="lauf", fehler=fehler, grund=fehler)
 
     async def einschaetzen(self, s: Codestelle, fehler: str) -> Einschaetzung:
-        """Die lokale KI über die Leitstelle; im Hintergrund, wartet geduldig, wenn die Leitstelle gerade nicht kann."""
+        """Die lokale KI über die Leitstelle; im Hintergrund, wartet geduldig, wenn die Leitstelle gerade nicht kann. Als
+        Masse (LS-42): als Einzelarbeit im Sekundentakt nähme sie der Massenarbeit anderer Apps stundenlang die Ruhe."""
         nutzer = (f"Sprache: {s.sprache}\nTitel im Buch: {s.titel or '-'}\n\nCode:\n{s.code[:6000]}\n\n"
                   f"Fehler beim Lauf:\n{fehler[-1500:]}")
-        roh = await self.ki.json_antwort(SYSTEM, nutzer, "vorpruefung", SCHEMA, titel=f"Vorprüfung {s.datei or s.sprache}",
-                                         prioritaet="hintergrund", geduld=True, pruefen=self._pruefen_waehrend_warten,
-                                         temperature=0.2, max_tokens=300)
+        with als_masse():
+            roh = await self.ki.json_antwort(SYSTEM, nutzer, "vorpruefung", SCHEMA, titel=f"Vorprüfung {s.datei or s.sprache}",
+                                             prioritaet="hintergrund", geduld=True, pruefen=self._pruefen_waehrend_warten,
+                                             temperature=0.2, max_tokens=300)
         if not isinstance(roh, dict) or not isinstance(roh.get("satz"), str) or len(roh["satz"].split()) < 3:
             raise KiFehler("Die Antwort der KI passt nicht zur verlangten Form", "einzeln")
         fehlt = [w.strip().lower() for w in roh.get("fehlt") or [] if isinstance(w, str) and w.strip().lower() in FEHLT]

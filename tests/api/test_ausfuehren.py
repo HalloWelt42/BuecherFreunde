@@ -234,6 +234,7 @@ async def test_vorpruefung_lauf_und_ki(client, buch, codeschmiede, leitstelle):
     assert koerper["model"] == settings.ki_modell and koerper["response_format"]["type"] == "json_schema"
     assert anfrage.headers["Authorization"] == "Bearer ls_app_test" and anfrage.headers["X-Leitstelle-Prioritaet"] == "hintergrund"
     assert anfrage.headers["X-Leitstelle-Arbeit"].startswith("bf-vorpruefung-")
+    assert anfrage.headers["X-Leitstelle-Art"] == "masse"                                 # hält andere Massenarbeit nicht auf (LS-42)
     assert unquote(anfrage.headers["X-Leitstelle-Titel"]).startswith("BücherFreunde: Vorprüfung")
     vorher = len(codeschmiede.anfragen)
     assert await pruefer.runde() == 0 and len(codeschmiede.anfragen) == vorher           # gemerkt, bis der Code sich ändert
