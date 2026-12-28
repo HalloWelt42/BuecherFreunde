@@ -49,6 +49,10 @@ export interface Antwortbeleg {
   seite: number | null;
   /** Wie die Seite im Buch heißt */
   gedruckt: string;
+  /** Wortlaut, an dem der Leser die Stelle findet */
+  stelle: string;
+  /** Format der Datei */
+  format: string;
 }
 
 export type Antwortzeile =

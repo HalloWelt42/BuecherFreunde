@@ -3,6 +3,7 @@
   import SvelteMarkdown from "@humanspeak/svelte-markdown";
   import type { Quelle } from "../api/helfer";
   import { leseAdresse } from "../lesestand";
+  import { belegort } from "./belegort";
   import { entschaerfe } from "../leser/text/markdown";
   import { anschluesse } from "../stand/anschluesse.svelte";
   import { gespraech } from "../stand/gespraech.svelte";
@@ -83,7 +84,7 @@
         {#if r.fehler}<p class="marke-text schlecht" role="alert"><Symbol name="triangle-exclamation" />{r.fehler}</p>{/if}
         {#if r.belege.length}
           <ol class="belege">
-            {#each r.belege as b (b.nummer)}<li value={b.nummer}><a href={leseAdresse(b.buch, { page: b.seite ?? undefined })}>{b.titel}</a>{#if b.gedruckt || b.seite}<span class="leise">, Seite {b.gedruckt || b.seite}</span>{/if}</li>{/each}
+            {#each r.belege as b (b.nummer)}<li value={b.nummer}><a href={leseAdresse(b.buch, { page: b.seite ?? undefined, stelle: b.stelle })}>{b.titel}</a>{#if belegort(b)}<span class="leise">, {belegort(b)}</span>{/if}</li>{/each}
           </ol>
         {/if}
         {#if r.hinweis}<p class="leise hinweis">{r.hinweis}</p>{/if}

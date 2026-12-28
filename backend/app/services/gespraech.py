@@ -59,6 +59,8 @@ class Beleg(BaseModel):
     titel: str
     seite: int | None = None            # Seite der Datei, dorthin springt der Link
     gedruckt: str = ""                  # wie sie im Buch steht
+    stelle: str = ""                    # Wortlaut, an dem der Leser die Stelle findet
+    format: str = ""                    # nur ein PDF hat feste Seiten
 
 
 async def _angaben(buch: int | None) -> tuple[str, str]:
@@ -80,7 +82,7 @@ def wortlaut(f: Frage, titel: str, autor: str, treffer: list[dict]) -> str:
     if treffer:
         zeilen = []
         for n, t in enumerate(treffer, 1):
-            seite = t.get("gedruckt") or t.get("seite")
+            seite = t.get("gedruckt") or (t.get("seite") if t.get("format") == "pdf" else None)      # sonst zählt sie nur Abschnitte der Datei
             zeilen.append(f"[{n}] \"{t['titel']}\"" + (f", Seite {seite}" if seite else "") + f": {t['text']}")
         teile.append("Stellen aus den Büchern:\n" + "\n".join(zeilen))
     teile.append("Frage: " + (f.frage.strip() or ("Erkläre mir diese Stelle." if f.stelle.text.strip() else "Worum geht es in diesem Buch?")))
@@ -111,7 +113,8 @@ async def _stellen(f: Frage, sicht: Sicht) -> tuple[list[dict], str]:
 def belege(antwort: str, treffer: list[dict]) -> list[Beleg]:
     """Nur die Stellen, deren Nummer in der Antwort steht."""
     genannt = {int(n) for n in _NUMMERN.findall(antwort)}
-    return [Beleg(nummer=n, buch=t["buch_id"], titel=t["titel"], seite=t.get("seite"), gedruckt=t.get("gedruckt") or "")
+    return [Beleg(nummer=n, buch=t["buch_id"], titel=t["titel"], seite=t.get("seite"), gedruckt=t.get("gedruckt") or "",
+                  stelle=t.get("stelle") or "", format=t.get("format") or "")
             for n, t in enumerate(treffer, 1) if n in genannt]
 
 

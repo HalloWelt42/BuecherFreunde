@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe("Gespräch über ein Buch", () => {
   it("setzt die Antwort aus Stücken zusammen und nennt ihre Belege", async () => {
-    const beleg = { nummer: 2, buch: 7, titel: "Das Licht am Felsen", seite: 12, gedruckt: "10" };
+    const beleg = { nummer: 2, buch: 7, titel: "Das Licht am Felsen", seite: 12, gedruckt: "10", stelle: "Erna zündete die Lampe an.", format: "pdf" };
     antworte([{ art: "stand", text: "Denkt nach" }, { art: "text", text: "Erna " }, { art: "text", text: "macht Licht [2]." }, { ...ENDE, belege: [beleg] }]);
     gespraech.oeffne({ buch: 7, titel: "Das Licht am Felsen", text: "Es wurde hell." });
     await gespraech.frage("Wer war das?");

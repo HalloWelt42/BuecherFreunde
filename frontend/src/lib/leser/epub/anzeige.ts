@@ -8,6 +8,7 @@ import { blaettergesten, type Blaettergriffe } from "../blaettergesten";
 import { VORGABE_STIFT } from "../farben";
 import type { Leseart } from "../fluss/fluss";
 import type { Kapitel } from "../typen";
+import { fundstelleIn, vonHierAus } from "./fundstelle";
 import { warteAufKapitel } from "./kapitelstart";
 import { kapitelrand } from "./kapitelrand";
 import { nutzeSchrift, schriftCss } from "../schriften";
@@ -49,6 +50,8 @@ export interface Epubgriffe {
 }
 
 const RUHE_AUSWAHL_MS = 350;
+/** So kennzeichnet die Bibliothek die Treffer ihrer Suche: umrandet, und ein Tipp darauf öffnet keine Notiz */
+const SUCHZEICHEN = "foliate-search:";
 /** So weit rückt ein Pfeil hoch oder runter beim Scrollen */
 const ZEILEN_PX = 80;
 
@@ -59,6 +62,7 @@ function flach(toc: FoliateKapitel[], tiefe = 0): Kapitel[] {
 export class EpubAnzeige {
   kapitel: Kapitel[] = [];
   treffer: string[] = [];
+  #umrandet = "";
   #abbruch = new AbortController();
   #view: View | null = null;
   /** Regeln der Lesehilfen, an jedes Kapitel gehängt */
@@ -367,8 +371,32 @@ export class EpubAnzeige {
     return nr >= 0 ? nr : 0;
   }
 
+  /** Sucht den Wortlaut einer Fundstelle, zuerst im vermuteten Kapitel; findet sie ihn, ist er der einzige Treffer */
+  async sucheStelle(stelle: string, kapitel: number): Promise<boolean> {
+    const view = this.#view;
+    this.treffer = [];
+    const abschnitte = (view?.book?.sections ?? []) as { createDocument?: () => Promise<Document> }[];
+    for (const index of vonHierAus(abschnitte.length, kapitel)) {
+      const doc = await abschnitte[index].createDocument?.().catch(() => null);
+      if (this.#view !== view) return false;
+      const bereich = doc && fundstelleIn(doc, stelle);
+      if (!bereich) continue;
+      this.treffer = [view!.getCFI(index, bereich)];
+      return true;
+    }
+    return false;
+  }
+
+  /** Umrandet eine Fundstelle im offenen Kapitel, so wie die Treffer der Suche */
+  async umrande(cfi: string): Promise<void> {
+    this.#umrandet = SUCHZEICHEN + cfi;
+    await this.#view?.addAnnotation({ value: this.#umrandet });
+  }
+
   sucheBeenden(): void {
     this.#view?.clearSearch();
+    if (this.#umrandet) void this.#view?.deleteAnnotation({ value: this.#umrandet });
+    this.#umrandet = "";
     this.treffer = [];
   }
 }

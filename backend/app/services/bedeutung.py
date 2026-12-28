@@ -58,6 +58,7 @@ def _auszug(text: str) -> str:
     return t[:420].rsplit(" ", 1)[0] + "..." if len(t) > 420 else t
 
 
+STELLE_HOECHSTENS = 80                         # so viel Wortlaut genügt dem Leser, um eine Stelle zu finden
 TEXT_HOECHSTENS = 2400                         # so viel Text einer Stelle bekommt, wer ihn ganz braucht (mit_text)
 
 
@@ -82,7 +83,7 @@ async def suchen(frage: str, anzahl: int = 20, buch: int | None = None, mit_text
     if d.get("nur_woertlich"):
         return leer | {"grund": "Der Rechner für die Bedeutung schläft"}
     nummern = [int(t["herkunft"][5:]) for t in d["treffer"] if t["herkunft"].startswith("buch:")]
-    namen = {z["id"]: z for z in await db.fetch_all(f"SELECT id, title, author FROM books WHERE id IN ({','.join('?' * len(nummern)) or 'NULL'})", tuple(nummern))}
+    namen = {z["id"]: z for z in await db.fetch_all(f"SELECT id, title, author, file_format FROM books WHERE id IN ({','.join('?' * len(nummern)) or 'NULL'})", tuple(nummern))}
     angaben = await deckblattangaben.fuer(nummern)
     treffer = []
     for t, nr in zip([t for t in d["treffer"] if t["herkunft"].startswith("buch:")], nummern):
@@ -91,6 +92,7 @@ async def suchen(frage: str, anzahl: int = 20, buch: int | None = None, mit_text
         wert = round(t.get("dicht") or 0, 3)
         treffer.append({"buch_id": nr, "titel": namen[nr]["title"], "autor": namen[nr]["author"], "seite": t.get("dateiseite") or (int(t["seite"]) if (t.get("seite") or "").isdigit() else None),
                         "gedruckt": t.get("gedruckt") or "", "auszug": _auszug(t["text"]), "naehe": "sehr nah" if wert >= SEHR_NAH else "verwandt", "wert": wert,
+                        "stelle": t.get("stelle") or _auszug(t["text"])[:STELLE_HOECHSTENS], "format": namen[nr]["file_format"],
                         "deckblatt": angaben[nr].model_dump() if nr in angaben else None}
                        | ({"text": re.sub(r"\s+", " ", re.sub(r"-\n", "", t["text"] or "")).strip()[:TEXT_HOECHSTENS]} if mit_text else {}))
     return {"verfuegbar": True, "grund": "", "treffer": treffer[:anzahl]}

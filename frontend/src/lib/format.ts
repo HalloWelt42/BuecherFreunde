@@ -111,3 +111,12 @@ export function sprache(kuerzel: string | null | undefined): string {
 export function formatName(format: string | null | undefined): string {
   return (format ?? "").replace(/^\./, "").toUpperCase();
 }
+
+const ANRISS = 60;
+
+/** Der Anfang einer Fundstelle in ganzen Wörtern; die Suche schneidet mitten im Wort */
+export function anriss(stelle: string): string {
+  const ganz = /^\p{Ll}/u.test(stelle) ? stelle.replace(/^\S+\s+/, "") : stelle;
+  const kurz = ganz.length > ANRISS ? ganz.slice(0, ANRISS + 1) : ganz;
+  return kurz.replace(/\s+\S*$/, "").trim() || ganz;
+}

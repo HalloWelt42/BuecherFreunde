@@ -42,8 +42,8 @@ def anlage(monkeypatch):
     return a
 
 
-def treffer(buch: int, titel: str, seite: int, text: str, gedruckt: str = "") -> dict:
-    return {"buch_id": buch, "titel": titel, "seite": seite, "gedruckt": gedruckt, "auszug": text, "naehe": "sehr nah", "text": text}
+def treffer(buch: int, titel: str, seite: int, text: str, gedruckt: str = "", format: str = "pdf") -> dict:
+    return {"buch_id": buch, "titel": titel, "seite": seite, "gedruckt": gedruckt, "auszug": text, "naehe": "sehr nah", "text": text, "stelle": text[:80], "format": format}
 
 
 async def frage(client, **koerper) -> list[dict]:
@@ -59,11 +59,20 @@ async def test_antwort_aus_dem_buch_nennt_nur_genannte_belege(client, test_db, a
     assert [z["art"] for z in zeilen] == ["stand", "stand", "text", "text", "ende"]
     assert [z["text"] for z in zeilen[:2]] == ["Sucht in den Büchern", "Denkt nach"]
     assert "".join(z["text"] for z in zeilen if z["art"] == "text") == "Erna zündete die Lampe an [2]."
-    assert zeilen[-1] == {"art": "ende", "fehler": "", "hinweis": "", "belege": [{"nummer": 2, "buch": nr, "titel": "Das Licht am Felsen", "seite": 12, "gedruckt": "10"}]}
+    assert zeilen[-1] == {"art": "ende", "fehler": "", "hinweis": "", "belege": [{"nummer": 2, "buch": nr, "titel": "Das Licht am Felsen", "seite": 12, "gedruckt": "10",
+                                                                                  "stelle": "Erna zündete die Lampe an.", "format": "pdf"}]}
     assert (anlage.gefragt["buch"], anlage.gefragt["mit_text"]) == (nr, True)
     rolle, text = anlage.gefragt["nachrichten"][-1]
     assert rolle == "user" and 'Buch: "Das Licht am Felsen" von Erna Beispiel' in text and '[2] "Das Licht am Felsen", Seite 10: Erna zündete die Lampe an.' in text
     assert anlage.gefragt["nachrichten"][0][0] == "system" and anlage.gefragt["art"]["max_tokens"] == 1500
+
+
+async def test_epub_nennt_der_ki_keine_seite(client, test_db, anlage):
+    nr = await buch_erstellen(test_db, hash="gespraech-epub", title="Das Licht am Felsen", author="Erna Beispiel", file_format="epub")
+    anlage.treffer = [treffer(nr, "Das Licht am Felsen", 1, "Der Felsen war steil.", format="epub"), treffer(nr, "Das Licht am Felsen", 1, "Erna zündete die Lampe an.", format="epub")]
+    zeilen = await frage(client, frage="Wer macht das Licht an?", stelle={"buch": nr})
+    assert "Seite" not in anlage.gefragt["nachrichten"][-1][1]
+    assert [(b["stelle"], b["format"]) for b in zeilen[-1]["belege"]] == [("Erna zündete die Lampe an.", "epub")]
 
 
 async def test_schnelle_antwort_nur_aus_der_stelle(client, anlage):

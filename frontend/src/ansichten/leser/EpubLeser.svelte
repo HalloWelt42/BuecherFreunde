@@ -6,6 +6,7 @@
   import { menueHaeltAuswahl, nimmAuswahl } from "../../lib/leser/auswahl";
   import { blattrand } from "../../lib/leser/blattrand.svelte";
   import { GROESSE, klemme, oderVorgabe, vorgabeThema, ZEILEN } from "../../lib/leser/darstellung";
+  import { anriss } from "../../lib/format";
   import { alsMass, blattbreite } from "../../lib/leser/leseraum.svelte";
   import { KapitelstartFehler } from "../../lib/leser/epub/kapitelstart";
   import { EpubAnzeige, type Epubstand, type Seitenmass } from "../../lib/leser/epub/anzeige";
@@ -138,6 +139,7 @@
       if (mitte > 0) await anzeige.zuAnteil(mitte);
       void anzeige.zeichne(sitzung.markierungen);
       if (start.wort) await suche(start.wort, mitte);
+      else if (start.stelle) await zurFundstelle(start.stelle);
     } catch (grund) {
       if (anzeige !== a) return;
       if (grund instanceof KapitelstartFehler) {
@@ -157,6 +159,15 @@
     treffer = anzeige.treffer.length;
     if (erster >= 0) await zumTreffer(erster);
     else melde.info(`"${wort}" steht nicht wörtlich im Text`);
+  }
+
+  // Ein Beleg nennt seinen Wortlaut; seine Seite ist hier das Kapitel der Datei
+  async function zurFundstelle(stelle: string) {
+    const a = anzeige;
+    if (!a || !(await a.sucheStelle(stelle, start.seite - 1)) || anzeige !== a) return;
+    treffer = 1;
+    await zumTreffer(0);
+    await a.umrande(a.treffer[0]);
   }
 
   async function zumTreffer(nr: number) {
@@ -284,5 +295,5 @@
 </Leserahmen>
 
 {#snippet trefferleiste()}
-  <Trefferleiste wort={start.wort} nr={trefferNr} gesamt={treffer} onspringe={(n) => void zumTreffer(n)} onschliessen={sucheZu} />
+  <Trefferleiste wort={start.wort || anriss(start.stelle)} nr={trefferNr} gesamt={treffer} onspringe={(n) => void zumTreffer(n)} onschliessen={sucheZu} />
 {/snippet}

@@ -97,6 +97,9 @@ export function schriftprobe(position: string | null | undefined): { schrift: st
   return { schrift: w.fontFamily, name: w.fontFamily.split(",")[0].replace(/['"]/g, "").trim(), farbe: w.fgColor ?? "", grund: w.bgColor ?? "" };
 }
 
+/** Hat die Datei feste Seiten? In EPUB und Text zählt die "Seite" nur Abschnitte der Datei, sie steht nirgends im Buch */
+export const mitSeiten = (format: string): boolean => format === "pdf";
+
 /** Adresse des Lesers an einer Stelle */
 export function leseAdresse(id: number, stelle: Record<string, string | number | undefined> = {}): string {
   const p = new URLSearchParams();
