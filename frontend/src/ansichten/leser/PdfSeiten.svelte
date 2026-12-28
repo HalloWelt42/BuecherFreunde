@@ -70,8 +70,8 @@
     return { breite: flaeche!.clientWidth - punkte(s.paddingLeft) - punkte(s.paddingRight), hoehe: flaeche!.clientHeight - punkte(s.paddingTop) - punkte(s.paddingBottom) };
   }
   /** Maß, mit dem die Seite in dieser Ansicht passt: in den freien Platz, höchstens so breit wie das Blatt (BF-36) */
-  export function passend(fuer: Ansicht): number | null {
-    return flaeche ? einpassen(fuer, pdf.mass, frei(), hoechsteSeitenbreite(schale)) : null;
+  export function passend(fuer: Ansicht, nurBreite = !schale.telefon && (schale.vollbild ? blattbreite.voll : blattbreite.ueberHoehe)): number | null {
+    return flaeche ? einpassen(fuer, pdf.mass, frei(), hoechsteSeitenbreite(schale), nurBreite) : null;
   }
 
   /** Wie weit die Seite oben schon durchgerollt ist, als Anteil ihrer Höhe */
@@ -175,7 +175,7 @@
 
   // Ansicht, Zoom oder Breite des Blatts: neu rechnen, die Seite bleibt
   $effect(() => {
-    void [ansicht, zoom, blattbreite.wert, schale.vollbild];
+    void [ansicht, zoom, blattbreite.grenze, schale.vollbild];
     untrack(() => void rechne());
   });
 

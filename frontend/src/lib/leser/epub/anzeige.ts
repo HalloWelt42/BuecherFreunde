@@ -28,7 +28,7 @@ export interface Seitenmass {
   /** Rand links und rechts, und oben und unten */
   rand: number;
   oben: number;
-  /** Breite einer Spalte (Breite des Blatts) */
+  /** Breite einer Spalte (Breite des Blatts); Infinity: der ganze Platz */
   spalte: number;
 }
 
@@ -270,18 +270,25 @@ export class EpubAnzeige {
     this.griffe.beiStand({ anteil: zuEnde ? 1 : (s.fraction ?? 0), cfi: s.cfi ?? "", kapitel: s.tocItem?.label?.trim() ?? "", kapitelNr: nr, gedruckt: s.pageItem?.label?.trim() ?? "" });
   }
 
+  /** Volle Breite: eine Spalte füllt die Fläche; im Querformat teilen sich zwei den Platz, hochkant zeigt die Bibliothek nur eine */
+  #spalte(eins: boolean, weite: number): number {
+    const { spalte } = this.seite;
+    if (Number.isFinite(spalte)) return spalte;
+    return eins || this.flaeche.clientHeight >= weite ? weite : Math.ceil(weite / 2);
+  }
+
   // Einseitig heißt eine Spalte, auch wenn zwei nebeneinander passten
   #seitenmass(): void {
     const r = this.#view?.renderer;
     if (!r) return;
     const d = this.darstellung;
-    const { art, rand, oben, spalte } = this.seite;
+    const { art, rand, oben } = this.seite;
     const [eins, scrollt, weite] = [einspaltig(d, art), art === "scrollen", this.flaeche.clientWidth || 1];
     const werte = {
       margin: `${oben}px`,
       // Die Bibliothek nimmt den Rand als Anteil der Breite, gescrollt der Breite ohne ihn
       gap: `${((rand / (scrollt ? weite + rand : weite)) * 100).toFixed(3)}%`,
-      flow: scrollt ? "scrolled" : "paginated", "max-column-count": eins ? "1" : "2", "max-inline-size": `${spalte}px`,
+      flow: scrollt ? "scrolled" : "paginated", "max-column-count": eins ? "1" : "2", "max-inline-size": `${this.#spalte(eins, weite)}px`,
     };
     // Jedes Setzen bricht das Kapitel neu um, darum nur, was sich ändert
     for (const [name, wert] of Object.entries(werte)) if (r.getAttribute(name) !== wert) r.setAttribute(name, wert);

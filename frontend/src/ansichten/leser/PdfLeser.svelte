@@ -55,7 +55,7 @@
   const start = untrack(() => ziel);
   const speicher = new Positionsspeicher(untrack(() => sitzung.fassung.ort), "pdf");
   const gedruckt = new Gedruckt(mitBuchtext ? untrack(() => buch.id) : null);
-  const ersteAnsicht = ansichtOder(start.ansicht || meine.ansicht, ansichtFuer(leseart.blatt.art, telefon));
+  const ersteAnsicht = ansichtOder(start.ansicht || meine.ansicht, ansichtFuer(leseart.blatt.art, telefon || blattbreite.gewaehlt));
 
   let pdf = $state.raw<PdfBuch | null>(null);
   let fehler = $state<Ladefehler | null>(null);
@@ -206,7 +206,7 @@
 
   function setzeArt(neu: Leseart) {
     leseart.blatt.setze(neu);
-    if (artVon(ansicht) !== neu) nimmAnsicht(letzte[neu] ?? ansichtFuer(neu, telefon));
+    if (artVon(ansicht) !== neu) nimmAnsicht(letzte[neu] ?? ansichtFuer(neu, telefon || blattbreite.gewaehlt));
     // Ein Buch mit eigener Ansicht behält seine eigene; alle anderen folgen der Wahl des Geräts
     if (meine.ansicht) ansichtGewaehlt = true;
     merke();
@@ -215,8 +215,10 @@
   function setzeZoom(neu: number) {
     ansichtGewaehlt = true;
     if (artVon(ansicht) === "blaettern") {
-      const ganz = seiten?.passend(ansicht) ?? null;
+      // Ganz zu sehen ist die Seite wieder ohne eigene Größe; das beendet auch eine Breite über die Höhe hinaus
+      const ganz = seiten?.passend(ansicht, false) ?? null;
       zoom = ganz !== null && neu <= ganz + 0.005 ? null : neu;
+      if (zoom === null) blattbreite.ganzeSeite();
       return;
     }
     // Am Telefon rastet die Seitenbreite ein, statt darunter weiterzugehen
@@ -230,15 +232,21 @@
 
   const zoome = (richtung: 1 | -1) => setzeZoom(naechsteStufe(mass, richtung));
 
-  // Fortlaufend hat einen eigenen Zoom; wer dort die Breite des Blatts wählt, bekommt die Seite so breit (BF-36)
-  let breiteZuvor = untrack(() => blattbreite.wert);
+  // Wer die Breite des Blatts wählt, bekommt die Seite so breit (BF-36): fortlaufend über den eigenen Zoom, voll über die
+  // Seitenbreite, die dem Fenster folgt (BF-157); geblättert fällt eine eigene Größe weg
+  let breiteZuvor = untrack(() => blattbreite.grenze);
   $effect(() => {
-    const breite = blattbreite.wert;
+    const breite = blattbreite.grenze;
     if (breite === breiteZuvor) return;
     breiteZuvor = breite;
     untrack(() => {
-      const neu = !nurText && ansicht === "scroll" ? (seiten?.passend("breite") ?? null) : null;
-      if (neu) setzeZoom(neu);
+      if (nurText) return;
+      if (artVon(ansicht) === "blaettern") zoom = null;
+      else if (ansicht === "scroll" && blattbreite.voll) setzeAnsicht("breite");
+      else if (ansicht === "scroll") {
+        const neu = seiten?.passend("breite") ?? null;
+        if (neu) setzeZoom(neu);
+      }
     });
   });
   const zoomtaste = (richtung: 1 | -1) => (nurText ? undefined : () => zoome(richtung));

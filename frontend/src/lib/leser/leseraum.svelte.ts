@@ -2,7 +2,7 @@
 // Feld. Hier steht an einer Stelle, wie viel Platz rechts bleibt und wie breit das Blatt höchstens wird; die Ansichten
 // lesen es als Marken am Leser (--raum-rechts, --lesebreite) und rechnen beim Einpassen damit. Am Telefon und im
 // Vollbild bleibt alles, wie es ist: das Feld schwebt über dem Buch, die Marken sind schmale Streifen am Rand.
-import { lies, merke } from "../speicher";
+import { lies, merke, vergiss } from "../speicher";
 import { klemme, type Bereich } from "./darstellung";
 
 /** Breite einer breiten Marke am Rand; der übliche Rand der Seite bleibt rechts daneben als Luft */
@@ -45,28 +45,75 @@ export function teileAuf(r: Raumlage): Aufteilung {
 /** So breit wird eine Seite im PDF beim Einpassen höchstens: die Breite des Blatts. Im Vollbild reicht das Blatt bis an die
  *  Kanten (BF-21), am Telefon füllt es die Breite; Text, Markdown und EPUB behalten auch dort ihre Spaltenbreite. */
 export function hoechsteSeitenbreite(r: { telefon: boolean; vollbild: boolean }): number {
-  return r.telefon || r.vollbild ? Infinity : blattbreite.wert;
+  return r.telefon || r.vollbild ? Infinity : blattbreite.grenze;
 }
 
 const SCHLUESSEL = "leser.breite";
+const SCHLUESSEL_VOLL = "leser.breite.voll";
+
+/** Die Breiten zum Antippen in Punkten; "voll" nimmt den ganzen Platz und folgt dem Fenster (BF-157) */
+export const BREITEN: ["schmal" | "mittel" | "breit" | "voll", string, number][] = [["schmal", "Schmal", 540], ["mittel", "Mittel", 720], ["breit", "Breit", 1040], ["voll", "Voll", Infinity]];
 
 /** Breite des Blatts: Textspalte in Text, Markdown und EPUB, Seite im PDF beim Einpassen; je Gerät gemerkt */
 class Blattbreite {
-  readonly bereich: Bereich = { min: 400, max: 1600, schritt: 20, vorgabe: 720 };
+  readonly bereich: Bereich = { min: 320, max: 1600, schritt: 20, vorgabe: 720 };
   #wert = $state(this.bereich.vorgabe);
+  #voll = $state(lies(SCHLUESSEL_VOLL) === "1");
 
   constructor() {
     const g = lies(SCHLUESSEL);
     if (g) this.#wert = klemme(Number(g) || this.bereich.vorgabe, this.bereich);
   }
 
+  /** Die zuletzt gewählte Breite in Punkten; sie bleibt gemerkt, während das Blatt voll ist */
   get wert(): number {
     return this.#wert;
   }
   set wert(neu: number) {
     this.#wert = klemme(neu, this.bereich);
     merke(SCHLUESSEL, String(this.#wert));
+    this.voll = false;
+  }
+
+  /** Das Blatt nimmt den ganzen Platz */
+  get voll(): boolean {
+    return this.#voll;
+  }
+  set voll(neu: boolean) {
+    if (neu === this.#voll) return;
+    this.#voll = neu;
+    if (neu) merke(SCHLUESSEL_VOLL, "1");
+    else vergiss(SCHLUESSEL_VOLL);
+  }
+
+  /** So breit wird das Blatt höchstens; Infinity, wenn es voll ist */
+  get grenze(): number {
+    return this.#voll ? Infinity : this.#wert;
+  }
+
+  /** Breiter als üblich: geblättert zählt im PDF dann nur noch die Breite, der Rest der Seite kommt als nächster Abschnitt */
+  get ueberHoehe(): boolean {
+    return this.grenze > this.bereich.vorgabe;
+  }
+
+  /** Geblättert wieder die ganze Seite sehen */
+  ganzeSeite(): void {
+    this.voll = false;
+    if (this.ueberHoehe) this.wert = this.bereich.vorgabe;
+  }
+
+  /** Hat an diesem Gerät schon jemand eine Breite gewählt? */
+  get gewaehlt(): boolean {
+    return this.#voll || !!lies(SCHLUESSEL);
+  }
+
+  waehle(breite: number): void {
+    if (breite === Infinity) this.voll = true;
+    else this.wert = breite;
   }
 }
 
 export const blattbreite = new Blattbreite();
+
+/** Eine Breite als Maß im Stil: ohne Grenze der ganze Platz */
+export const alsMass = (breite: number): string => (Number.isFinite(breite) ? `${breite}px` : "100%");

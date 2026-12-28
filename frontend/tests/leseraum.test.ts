@@ -1,5 +1,5 @@
 // Aufteilung des Leseraums (BF-35, BF-36, BF-41): Rand für die Marken, Feld daneben, Breite des Blatts
-import { blattbreite, hoechsteSeitenbreite, MARKENRAND, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
+import { alsMass, blattbreite, BREITEN, hoechsteSeitenbreite, MARKENRAND, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
 import { einpassen } from "../src/lib/leser/pdf/zoom";
 
 const lage = (teil: Partial<Raumlage>): Raumlage => ({ breite: 1428, feld: 320, rand: 16, telefon: false, vollbild: false, marken: true, feldOffen: false, ...teil });
@@ -40,6 +40,43 @@ describe("Breite des Blatts", () => {
     expect(hoechsteSeitenbreite({ telefon: false, vollbild: false })).toBe(blattbreite.wert);
     expect(hoechsteSeitenbreite({ telefon: false, vollbild: true })).toBe(Infinity);
     expect(hoechsteSeitenbreite({ telefon: true, vollbild: false })).toBe(Infinity);
+  });
+
+  it("nimmt voll den ganzen Platz und behält die Breite davor (BF-157)", () => {
+    blattbreite.waehle(540);
+    blattbreite.waehle(Infinity);
+    expect([blattbreite.voll, blattbreite.grenze, blattbreite.wert]).toEqual([true, Infinity, 540]);
+    expect(hoechsteSeitenbreite({ telefon: false, vollbild: false })).toBe(Infinity);
+    expect(localStorage.getItem("leser.breite.voll")).toBe("1");
+    blattbreite.wert = 500;
+    expect([blattbreite.voll, blattbreite.grenze, localStorage.getItem("leser.breite.voll")]).toEqual([false, 500, null]);
+    blattbreite.wert = blattbreite.bereich.vorgabe;
+    expect(BREITEN.filter(([, , b]) => b === blattbreite.grenze).map(([w]) => w)).toEqual(["mittel"]);
+    expect([alsMass(720), alsMass(Infinity)]).toEqual(["720px", "100%"]);
+  });
+
+  it("zählt voll auch beim Blättern nur die Breite, eine ganze Seite bleibt ganz", () => {
+    const seite = { breite: 500, hoehe: 700 };
+    const platz = { breite: 1016, hoehe: 700 };
+    expect(einpassen("einzeln", seite, platz, Infinity, true)).toBe(2.032);
+    expect(einpassen("doppel", seite, platz, Infinity, true)).toBe(1);
+    expect(einpassen("doppel", { breite: 250, hoehe: 700 }, platz, Infinity, true)).toBe(2);
+    expect(einpassen("seite", seite, platz, Infinity, true)).toBe(1);
+  });
+
+  it("zählt geblättert nur die Breite, sobald sie über die übliche hinausgeht, und kehrt zur ganzen Seite zurück", () => {
+    blattbreite.waehle(720);
+    expect(blattbreite.ueberHoehe).toBe(false);
+    for (const breit of [1040, Infinity]) {
+      blattbreite.waehle(breit);
+      expect(blattbreite.ueberHoehe).toBe(true);
+      blattbreite.ganzeSeite();
+      expect([blattbreite.ueberHoehe, blattbreite.grenze]).toEqual([false, 720]);
+    }
+    blattbreite.waehle(540);
+    blattbreite.ganzeSeite();
+    expect(blattbreite.grenze).toBe(540);
+    blattbreite.waehle(720);
   });
 
   it("begrenzt im PDF die Seite beim Einpassen, in der Doppelseite jede der beiden", () => {

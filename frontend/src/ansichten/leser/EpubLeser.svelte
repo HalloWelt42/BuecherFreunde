@@ -6,7 +6,7 @@
   import { menueHaeltAuswahl, nimmAuswahl } from "../../lib/leser/auswahl";
   import { blattrand } from "../../lib/leser/blattrand.svelte";
   import { GROESSE, klemme, oderVorgabe, vorgabeThema, ZEILEN } from "../../lib/leser/darstellung";
-  import { blattbreite } from "../../lib/leser/leseraum.svelte";
+  import { alsMass, blattbreite } from "../../lib/leser/leseraum.svelte";
   import { KapitelstartFehler } from "../../lib/leser/epub/kapitelstart";
   import { EpubAnzeige, type Epubstand, type Seitenmass } from "../../lib/leser/epub/anzeige";
   import { breite, randfarbe, type Epubdarstellung } from "../../lib/leser/epub/stile";
@@ -54,7 +54,7 @@
   let d = $derived<Epubdarstellung>({ ...w, fg: eigeneFarben ? w.fg : thema.fg, bg: eigeneFarben ? w.bg : thema.bg });
 
   let art = $derived(leseart.buch.art);
-  let mass = $derived<Seitenmass>({ art, rand: blattrand.wert, oben: blattrand.oben(schale.vollbild), spalte: blattbreite.wert });
+  let mass = $derived<Seitenmass>({ art, rand: blattrand.wert, oben: blattrand.oben(schale.vollbild), spalte: blattbreite.grenze });
 
   let flaeche: HTMLElement | undefined = $state();
   let bereit = $state(false);
@@ -270,7 +270,7 @@
 <svelte:window onkeydown={taste} />
 
 <Leserahmen {sitzung} {art} onart={(a) => leseart.buch.setze(a)} grund={d.bg} tinte={d.fg} {bereit} {onzurueck} onabwahl={abwahl} treffer={treffer ? trefferleiste : undefined}>
-  <div class="epubflaeche" class:ohne-grund={d.randTransparent && d.blattTransparent} style:--lesebreite="{breite(d, art, blattbreite.wert)}px" style:background={randfarbe(d)} bind:this={flaeche}></div>
+  <div class="epubflaeche" class:ohne-grund={d.randTransparent && d.blattTransparent} style:--lesebreite={alsMass(breite(d, art, blattbreite.grenze))} style:background={randfarbe(d)} bind:this={flaeche}></div>
   {#if !bereit}<Ladehinweis {fehler} adresse={fassung.datei} name={buch.file_name || buch.title} onerneut={() => void lade()} />{/if}
 
   {#snippet darstellung()}<EpubDarstellung {d} {art} onwahl={setze} />{/snippet}

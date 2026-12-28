@@ -33,8 +33,9 @@ const FUGE_DOPPEL = 16;
 const NIEDRIG = 480;
 
 /** Maß, mit dem eine Seite in die freie Fläche passt; null, wenn die Fläche gerade verborgen ist. hoechstens: so breit
- *  wird eine Seite höchstens (Breite des Blatts); in der Doppelseite gilt es für jede der beiden */
-export function einpassen(ansicht: Ansicht, seite: Mass, flaeche: Mass, hoechstens = Infinity): number | null {
+ *  wird eine Seite höchstens (Breite des Blatts); in der Doppelseite gilt es für jede der beiden. nurBreite: auch geblättert
+ *  zählt nur sie (BF-157); was dann unten übersteht, kommt beim Blättern als nächster Abschnitt */
+export function einpassen(ansicht: Ansicht, seite: Mass, flaeche: Mass, hoechstens = Infinity, nurBreite = false): number | null {
   if (flaeche.breite <= 0 || flaeche.hoehe <= 0) return null;
   const hoch = flaeche.hoehe / seite.hoehe;
   const breit = Math.min(flaeche.breite, hoechstens) / seite.breite;
@@ -42,11 +43,11 @@ export function einpassen(ansicht: Ansicht, seite: Mass, flaeche: Mass, hoechste
     case "breite":
       return breit;
     case "einzeln":
-      return flaeche.hoehe < NIEDRIG && flaeche.breite > flaeche.hoehe ? breit : Math.min(breit, hoch);
+      return nurBreite || (flaeche.hoehe < NIEDRIG && flaeche.breite > flaeche.hoehe) ? breit : Math.min(breit, hoch);
     case "seite":
       return Math.min(breit, hoch);
     case "doppel":
-      return Math.min(Math.min((flaeche.breite - FUGE_DOPPEL) / 2, hoechstens) / seite.breite, hoch);
+      return Math.min(Math.min((flaeche.breite - FUGE_DOPPEL) / 2, hoechstens) / seite.breite, nurBreite ? Infinity : hoch);
     default:
       return null;
   }
@@ -56,8 +57,8 @@ export const geblaettert = (a: Ansicht) => a === "einzeln" || a === "doppel";
 
 export const artVon = (a: Ansicht): Leseart => (geblaettert(a) ? "blaettern" : "scrollen");
 
-/** Womit ein Buch ohne eigene Ansicht beginnt */
-export const ansichtFuer = (art: Leseart, telefon: boolean): Ansicht => (art === "blaettern" ? "einzeln" : telefon ? "breite" : "scroll");
+/** Womit ein Buch ohne eigene Ansicht beginnt. nachBreite: am Telefon immer, sonst sobald jemand eine Breite gewählt hat (BF-157) */
+export const ansichtFuer = (art: Leseart, nachBreite: boolean): Ansicht => (art === "blaettern" ? "einzeln" : nachBreite ? "breite" : "scroll");
 
 /** Seiten, die in Einzel- und Doppelansicht zu sehen sind */
 export function sichtbareSeiten(ansicht: Ansicht, seite: number, gesamt: number): number[] {
