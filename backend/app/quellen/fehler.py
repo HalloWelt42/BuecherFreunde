@@ -18,6 +18,11 @@ class Pausiert(QuelleFehler):
     """Die Quelle bat um Ruhe oder fiel mehrmals aus; bis `bis` wird sie nicht gefragt."""
 
 
+class Abgewiesen(Pausiert):
+    """Die Quelle hat gerade diese eine Anfrage abgewiesen (403) und hat jetzt Ruhe. Ob sie nur die Seite sperrt oder die App,
+    zeigt erst die nächste Anfrage nach etwas anderem."""
+
+
 class Tagesgrenze(QuelleFehler):
     """Hintergrundläufe haben für heute genug gefragt."""
 

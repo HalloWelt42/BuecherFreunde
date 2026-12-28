@@ -617,6 +617,10 @@ oder Dateiname (services/reihenangaben.py, kennt die Reihe der Sammlung, auch "2
 Abkürzungen), Autor einheitlich "Vorname Nachname" mit "; ", ohne Sprache die Hauptsprache der Sammlung. Nicht dazu gehört ein
 Buch ohne Nummer und ohne Band, oder eins mit der Nummer nur im Dateinamen, dessen Autor sonst kein Buch der Sammlung schreibt.
 
+Der Abgleich mit dem Wiki der Reihe (sammlungspflege/wikiabgleich.py) liest Band für Band mit dem Abstand, den das Wiki verlangt.
+Weist es eine Seite ab (403), hat es seine Pause, danach kommen erst alle anderen Bände dran und die abgewiesene Seite zuletzt noch
+einmal; bleibt es dabei, steht der Band als nicht gelesen da (BF-160). Eine Seite allein hält den Abgleich also nie auf.
+
 ## Lücken (BF-75)
 
 Plan und Entscheidungen in [LUECKEN.md](LUECKEN.md); gebaut in `backend/app/luecken/` (`bandnummer.py` liest Nummern, `rechnen.py`

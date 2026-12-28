@@ -14,7 +14,7 @@ from typing import Any, NoReturn
 from urllib.parse import urlencode, urlsplit
 
 from backend.app.quellen import versand, vorrang
-from backend.app.quellen.fehler import Abgeschaltet, AnfrageFalsch, Ausgefallen, BitteWarten, Pausiert, QuelleFehler, Unlesbar
+from backend.app.quellen.fehler import Abgeschaltet, Abgewiesen, AnfrageFalsch, Ausgefallen, BitteWarten, Pausiert, QuelleFehler, Unlesbar
 from backend.app.quellen.regeln import TAG_S, Regel
 from backend.app.quellen.takt import Karte, Takt
 from backend.app.quellen.versand import Anfrage, Dateiziel, Rohantwort, Versand
@@ -232,7 +232,8 @@ class Abruf:
         if antwort.status == UEBERLAST and vorgabe:
             raise await self.zustaende.bitte_warten(regel, "bittet um Ruhe", vorgabe)
         if antwort.status == ABGEWIESEN:
-            raise await self.zustaende.bitte_warten(regel, "weist die Anfrage ab", vorgabe, ABGEWIESEN_S)
+            pause = await self.zustaende.bitte_warten(regel, "weist die Anfrage ab", vorgabe, ABGEWIESEN_S)
+            raise Abgewiesen(pause.grund, pause.bis)
         if antwort.status >= 500:
             await self._ausgefallen(regel, f"antwortet mit Fehler {antwort.status}")
         raise AnfrageFalsch(f"{regel.name} versteht die Anfrage nicht ({antwort.status})")

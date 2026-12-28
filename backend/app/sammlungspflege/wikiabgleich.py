@@ -22,10 +22,11 @@ from backend.app.einrichtung.modelle import Teil
 from backend.app.luecken.speicher import WIKI
 from backend.app.luecken.sprachen import hauptsprache
 from backend.app.quellen import reihenwiki
-from backend.app.quellen.fehler import QuelleFehler, ruhig
+from backend.app.quellen.fehler import Abgewiesen, QuelleFehler, ruhig
 
 logger = logging.getLogger("buecherfreunde.sammlungspflege")
 TEILE = (("fertig", "Gelesen"), ("fehlt", "Keine Seite"), ("fehler", "Nicht gelesen"))
+ABGEWIESEN = "Vom Wiki abgewiesen"
 PAUSE_OHNE_ANGABE_S = 900                                  # so lange Ruhe, wenn das Wiki keine Frist nennt
 BAENDE_HOECHSTENS = 20000                                  # so weit spannt sich keine Reihe; schützt vor einem verlesenen Band
 
@@ -135,7 +136,7 @@ class Wikiabgleich(Auftrag):
         return await stand(sammlung_id)
 
     async def naechstes(self) -> bool:
-        z = await db.fetch_one("SELECT sammlung_id, nummer FROM reihe_wiki_band WHERE stand = 'offen' ORDER BY sammlung_id, nummer LIMIT 1")
+        z = await db.fetch_one("SELECT sammlung_id, nummer, grund FROM reihe_wiki_band WHERE stand = 'offen' ORDER BY grund <> '', sammlung_id, nummer LIMIT 1")
         if z is None:
             return False
         sammlung_id, nummer = z["sammlung_id"], z["nummer"]
@@ -149,6 +150,8 @@ class Wikiabgleich(Auftrag):
                 self._abstaende[e.adresse] = await reihenwiki.abstand(e.adresse)
             funde = await reihenwiki.band(e.adresse, e.seite, nummer, e.titel_feld, e.autor_feld, self._abstaende[e.adresse])
         except QuelleFehler as f:
+            if isinstance(f, Abgewiesen):                  # erst alle anderen, dann noch einmal: eine Seite hält nicht den Rest auf (BF-160)
+                await self._band(sammlung_id, nummer, "fehler" if z["grund"] else "offen", ABGEWIESEN)
             if ruhig(f):
                 await self._abwarten(f)
                 return True

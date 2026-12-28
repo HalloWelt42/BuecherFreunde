@@ -107,6 +107,13 @@ def _zeichen(wert: str) -> str:
     return html.unescape(wert).replace("\u00ad", "").replace("\u00a0", " ")
 
 
+def zielseite(kopf: str) -> str:
+    """Wohin eine Weiterleitung führt, sonst leer. Benannte Zeichen zuerst: "M&nbsp;19" ist die Seite "M 19"; wörtlich gefragt gibt
+    es sie nicht, und ein Wiki kann das mit 403 beantworten (BF-160)."""
+    m = WEITERLEITUNG.match(_zeichen(kopf))
+    return re.sub(r"\s+", " ", m[1]).strip() if m else ""
+
+
 def klartext(wert: str) -> str:
     """Wiki-Auszeichnung zu schlichtem Text: Verweise zu ihrem Text, Anmerkungen und innere Vorlagen weg, Leerzeichen wie gewohnt."""
     text = _ANMERKUNG.sub("", _zeichen(wert))
@@ -172,7 +179,7 @@ async def band(adresse: str, muster: str, nummer: int, titel_feld: str, autor_fe
     r = regel(adresse, abstand_s)
     seite = seitenname(muster, nummer)
     kopf = await hole(r, _frage(adresse, seite))
-    if kopf and (m := WEITERLEITUNG.match(kopf)):
-        seite = m[1].strip()
+    if kopf and (ziel := zielseite(kopf)):
+        seite = ziel
         kopf = await hole(r, _frage(adresse, seite))
     return angaben(seite, kopf, titel_feld, autor_feld) if kopf else None

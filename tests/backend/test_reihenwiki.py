@@ -41,7 +41,14 @@ def test_crawl_delay_nur_fuer_alle():
     assert reihenwiki.crawl_delay("") == 0
 
 
-
 def test_benannte_zeichen():
     assert reihenwiki.autoren("[[H.&nbsp;G. Probst]] & [[Erna Beispiel]]") == ["H. G. Probst", "Erna Beispiel"]
     assert reihenwiki.klartext("Der Versuchs&shy;garten") == "Der Versuchsgarten"
+
+
+def test_ziel_einer_weiterleitung_ohne_benannte_zeichen():
+    """BF-160: "M&nbsp;19" wörtlich gefragt gibt es nicht; ein Wiki wies das mit 403 ab, und der Abgleich stand still."""
+    assert reihenwiki.zielseite("#REDIRECT [[Gruß aus Q&nbsp;7]]") == "Gruß aus Q 7"
+    assert reihenwiki.zielseite("#WEITERLEITUNG [[Nacht &amp; Tag&#160;(Heft)#Handlung|Text]]") == "Nacht & Tag (Heft)"
+    assert reihenwiki.zielseite("{{Heft|Titel = [[Q&nbsp;7]]}}") == ""
+    assert reihenwiki.seitenadresse("https://wiki.example/wiki/", reihenwiki.zielseite("#REDIRECT [[Gruß aus Q&nbsp;7]]")) == "https://wiki.example/wiki/Gru%C3%9F_aus_Q_7"

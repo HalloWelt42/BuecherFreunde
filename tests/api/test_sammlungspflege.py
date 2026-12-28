@@ -77,6 +77,39 @@ async def test_wiki_der_reihe(client, auth_headers, test_db, netz):
     await wikiabgleich.stoppen()
 
 
+async def test_eine_abgewiesene_seite_haelt_die_anderen_nicht_auf(client, auth_headers, test_db, netz, monkeypatch):
+    """BF-160: 403 für eine einzelne Seite: erst alle anderen Bände, dann noch einmal, dann steht der Band als nicht gelesen da."""
+    from backend.app.sammlungspflege import wikiabgleich as modul
+
+    s = await sammlung_erstellen(test_db, name="Sternenfahrer")
+    await _heft(test_db, s, 1, "Eins", "Unbekannt", "12 - Eins.epub", "12", "de")
+    await _heft(test_db, s, 2, "Drei", "Unbekannt", "14 - Drei.epub", "14", "de")
+    await client.put(f"/api/collections/{s}/pflege/wiki", headers=auth_headers, json={"adresse": "https://wiki.example/wiki/", "seite": "SF{band}"})
+    gefragt = []
+
+    def wiki(an):
+        seite = an.adresse.rsplit("/", 1)[1]
+        if seite == "robots.txt":
+            return antwort(status=404)
+        gefragt.append(seite)
+        return antwort("Anmeldung erforderlich", status=403) if seite == "SF12" else antwort(f"{{{{Heft\n|Titel = Heft {seite}\n}}}}")
+
+    async def pause_vorbei(self, f):
+        assert "weist die Anfrage ab" in f.grund and f.bis
+        await test_db.execute("UPDATE quelle_stand SET pause_bis = NULL")
+        await test_db.commit()
+
+    netz.setze("wiki.example", wiki)
+    monkeypatch.setattr(modul.Wikiabgleich, "_abwarten", pause_vorbei)
+    await client.post(f"/api/collections/{s}/pflege/wiki/abgleichen", headers=auth_headers)
+    await modul.wikiabgleich.warten()
+    assert gefragt == ["SF12", "SF13", "SF14", "SF12"]
+    stand = (await client.get(f"/api/collections/{s}/pflege/wiki", headers=auth_headers)).json()
+    assert (stand["gesamt"], stand["fertig"], stand["fehler"], stand["laeuft"]) == (3, 2, 1, False)
+    assert (await test_db.fetch_one("SELECT stand, grund FROM reihe_wiki_band WHERE nummer = 12")) == {"stand": "fehler", "grund": modul.ABGEWIESEN}
+    await modul.wikiabgleich.stoppen()
+
+
 async def test_band_folgt_der_weiterleitung(netz, test_db):
     seiten = {"/wiki/Quelle:SF12": "#WEITERLEITUNG [[Das Tor der tausend Monde]]", "/wiki/Das_Tor_der_tausend_Monde": "{{Heft\n|Titel = Das Tor der tausend Monde\n|Autor = [[Erna Beispiel]]\n}}"}
     netz.setze("wiki.example", lambda a: antwort(seiten[a.adresse.split("wiki.example")[1]]) if a.adresse.split("wiki.example")[1] in seiten else antwort(status=404))
