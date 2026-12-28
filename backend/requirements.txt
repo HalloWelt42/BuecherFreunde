@@ -5,8 +5,8 @@ PyMuPDF==1.25.3
 EbookLib==0.18
 mobi==0.3.3
 httpx==0.28.1
-python-multipart==0.0.20
-Pillow==11.1.0
+python-multipart==0.0.34
+Pillow==13.0.0
 pydantic-settings==2.7.1
 beautifulsoup4==4.12.3
 isbnlib==3.10.14
