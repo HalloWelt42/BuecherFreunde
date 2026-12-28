@@ -1,14 +1,18 @@
-// Gespräch mit dem Assistenten im kleinen Fenster. Der Chat liegt in der Anwendung, dort geht er auf Wunsch weiter.
-import { antwortStrom, brichAntwortAb, stelleFrage, type Antwortbeleg, type Antwortzeile, type Stelle } from "../api/helfer";
+// Gespräch über ein Buch oder eine Stelle im kleinen Fenster (BF-158). Der Verlauf lebt nur hier und geht mit jeder Frage mit;
+// antworten lässt der Server die KI der Leitstelle, auf Wunsch aus Stellen der eigenen Bücher.
+import { frageStrom, type Antwortbeleg, type Antwortzeile, type Quelle, type Stelle } from "../api/helfer";
 import { zeilenAus } from "../vorlesen/zeilen";
+import { anschluesse } from "./anschluesse.svelte";
 
 export interface Runde {
   frage: string;
   stelle: string;
   antwort: string;
   laeuft: boolean;
-  wartetAuf: string;
+  /** Was gerade geschieht, solange noch keine Antwort dasteht */
+  stand: string;
   fehler: string;
+  hinweis: string;
   belege: Antwortbeleg[];
 }
 
@@ -17,18 +21,25 @@ export interface Bezug extends Stelle {
   titel?: string;
 }
 
-const FERTIG = ["fertig", "fehler", "abgebrochen"];
+/** Diese Grenzen kennt der Server auch (services/gespraech.py); hier gekürzt, damit eine lange Auswahl nicht scheitert */
+const STELLE_HOECHSTENS = 12_000;
+const RUNDEN_HOECHSTENS = 20;
 
 class Gespraechsstand {
   offen = $state(false);
   bezug = $state.raw<Bezug>({});
   runden = $state<Runde[]>([]);
-  adresse = $state("");
-  #chat = "";
-  #zug = "";
+  /** Woraus eine freie Frage beantwortet wird, wenn ein Buch dazugehört */
+  quelle = $state<Exclude<Quelle, "stelle">>("buch");
   #abbruch: AbortController | null = null;
 
   laeuft = $derived(this.runden.at(-1)?.laeuft ?? false);
+
+  /** Zu einem gewählten Text lässt sich immer fragen, zu ganzen Büchern nur, wenn die Suche nach Bedeutung Stellen findet. */
+  geht(text = ""): boolean {
+    const a = anschluesse.jetzt;
+    return a.ki && (a.bedeutung || !!text.trim());
+  }
 
   /** Öffnet das Fenster mit einer Stelle; gefragt wird erst, wenn der Mensch fragt. */
   oeffne(bezug: Bezug): void {
@@ -41,31 +52,29 @@ class Gespraechsstand {
   }
 
   neu(): void {
-    this.#abbruch?.abort();
+    this.halt();
     this.runden = [];
-    this.adresse = "";
-    this.#chat = "";
   }
 
   loeseStelle(): void {
     this.bezug = { buch: this.bezug.buch, titel: this.bezug.titel };
   }
 
-  async frage(text: string, nachsehen = true): Promise<void> {
+  async frage(text: string, quelle?: Quelle): Promise<void> {
     if (this.laeuft) return;
     const { titel: _titel, ...stelle } = this.bezug;
-    this.runden.push({ frage: text, stelle: stelle.text ?? "", antwort: "", laeuft: true, wartetAuf: "", fehler: "", belege: [] });
+    stelle.text = stelle.text?.slice(0, STELLE_HOECHSTENS);
+    const verlauf = this.runden.filter((r) => r.antwort).slice(-RUNDEN_HOECHSTENS).map(({ frage, stelle, antwort }) => ({ frage, stelle, antwort }));
+    this.runden.push({ frage: text, stelle: stelle.text ?? "", antwort: "", laeuft: true, stand: "", fehler: "", hinweis: "", belege: [] });
     const runde = this.runden[this.runden.length - 1];
     const abbruch = new AbortController();
     this.#abbruch = abbruch;
     try {
-      const gestellt = await stelleFrage(text, stelle, this.#chat, nachsehen);
-      this.#chat = gestellt.chat;
-      this.#zug = gestellt.zug;
-      this.adresse = gestellt.adresse;
+      const antwort = await frageStrom({ frage: text, stelle, verlauf, quelle: this.#woraus(quelle, stelle) }, abbruch.signal);
       this.loeseStelle();
-      const antwort = await antwortStrom(gestellt.chat, gestellt.zug, abbruch.signal);
-      if (antwort.body) for await (const z of zeilenAus<Antwortzeile>(antwort.body)) this.#uebernimm(runde, z);
+      let fertig = false;
+      if (antwort.body) for await (const z of zeilenAus<Antwortzeile>(antwort.body)) fertig = this.#uebernimm(runde, z) || fertig;
+      if (!fertig && !abbruch.signal.aborted) runde.fehler = "Die Antwort brach ab";
     } catch (e) {
       if (!abbruch.signal.aborted) runde.fehler = e instanceof Error ? e.message : String(e);
     } finally {
@@ -73,22 +82,27 @@ class Gespraechsstand {
     }
   }
 
-  #uebernimm(runde: Runde, z: Antwortzeile): void {
-    if (z.art === "text") {
-      runde.wartetAuf = "";
-      runde.antwort = z.neu ? z.text : runde.antwort.slice(0, z.ab) + z.text;
-      return;
-    }
-    if (z.antwort) runde.antwort = z.antwort;
-    runde.wartetAuf = z.wartet_auf;
-    runde.belege = z.belege;
-    runde.fehler = z.zustand === "fehler" ? z.fehler || "Der Assistent konnte nicht antworten" : "";
-    if (FERTIG.includes(z.zustand)) runde.laeuft = false;
+  /** Ohne Suche nach Bedeutung bleibt nur die Stelle, ohne Buch nur alle Bücher. */
+  #woraus(quelle: Quelle | undefined, stelle: Stelle): Quelle {
+    if (quelle === "stelle" || !anschluesse.jetzt.bedeutung) return "stelle";
+    return stelle.buch ? (quelle ?? this.quelle) : "buecher";
   }
 
-  async halt(): Promise<void> {
+  #uebernimm(runde: Runde, z: Antwortzeile): boolean {
+    if (z.art === "stand") runde.stand = z.text;
+    else if (z.art === "text") runde.antwort += z.text;
+    else {
+      runde.belege = z.belege;
+      runde.fehler = z.fehler;
+      runde.hinweis = z.hinweis;
+      return true;
+    }
+    return false;
+  }
+
+  /** Schließt den Strom; damit hört auch die KI auf zu rechnen. */
+  halt(): void {
     this.#abbruch?.abort();
-    if (this.#zug) await brichAntwortAb(this.#zug).catch(() => undefined);
   }
 }
 

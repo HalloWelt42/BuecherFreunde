@@ -1,5 +1,5 @@
-// Helfer beim Lesen: Nachschlagen und das Gespräch mit dem Assistenten
-import { anfrage, get, post } from "./client";
+// Helfer beim Lesen: Nachschlagen und das Gespräch über ein Buch
+import { anfrage, get } from "./client";
 
 export interface Nachschlagtreffer {
   buch: string;
@@ -32,24 +32,30 @@ export interface Stelle {
   text?: string;
 }
 
-export interface Gestellt {
-  chat: string;
-  zug: string;
-  adresse: string;
+/** Woraus die Antwort kommt: nur aus der gewählten Stelle, aus diesem Buch oder aus allen Büchern */
+export type Quelle = "stelle" | "buch" | "buecher";
+
+export interface Gespraechsfrage {
+  frage: string;
+  stelle: Stelle;
+  verlauf: { frage: string; stelle: string; antwort: string }[];
+  quelle: Quelle;
 }
 
 export interface Antwortbeleg {
-  nummer: string;
+  nummer: number;
+  buch: number;
   titel: string;
-  seite: string;
-  verweis: string;
+  seite: number | null;
+  /** Wie die Seite im Buch heißt */
+  gedruckt: string;
 }
 
 export type Antwortzeile =
-  | { art: "stand"; antwort: string; zustand: string; wartet_auf: string; fehler: string; belege: Antwortbeleg[] }
-  | { art: "text"; text: string; ab: number; neu: boolean };
+  | { art: "stand"; text: string }
+  | { art: "text"; text: string }
+  | { art: "ende"; fehler: string; hinweis: string; belege: Antwortbeleg[] };
 
-/** `nachsehen`: auch in Büchern, Dateien und im Netz; ohne antwortet er schnell aus der Stelle allein. */
-export const stelleFrage = (frage: string, stelle: Stelle, chat = "", nachsehen = true): Promise<Gestellt> => post("/api/gespraech", { frage, stelle, chat, nachsehen });
-export const antwortStrom = (chat: string, zug: string, abbruch: AbortSignal): Promise<Response> => anfrage(`/api/gespraech/${chat}/${zug}`, { signal: abbruch });
-export const brichAntwortAb = (zug: string): Promise<Response> => anfrage(`/api/gespraech/zuege/${zug}/abbrechen`, { method: "POST" });
+/** Die Antwort als Strom aus Zeilen; wer abbricht, hält auch die KI an. */
+export const frageStrom = (frage: Gespraechsfrage, abbruch: AbortSignal): Promise<Response> =>
+  anfrage("/api/gespraech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(frage), signal: abbruch });

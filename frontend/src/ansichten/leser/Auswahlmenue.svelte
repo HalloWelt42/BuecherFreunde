@@ -80,7 +80,7 @@
       {#if sitzung.mitStellen}<Knopf text="Buchnotiz" symbol="pen" klein frei gesperrt={wartet} onclick={() => (schritt = "notiz")} />{/if}
       {#if textstellen.bereit && sitzung.mitStellen && a.cfi}<Knopf text="Klartext" symbol="file-lines" klein frei gesperrt={wartet} titel="In eine Seite in Klartext übernehmen" onclick={() => (schritt = "klartext")} />{/if}
       {#if anschluesse.jetzt.nachschlag}<Knopf text="Nachschlagen" symbol="book-atlas" klein frei gesperrt={wartet} onclick={() => void tun(() => nachschlag.oeffne(a.text))} />{/if}
-      {#if anschluesse.jetzt.assistent}<Knopf text="Assistent" symbol="comments" klein frei gesperrt={wartet} onclick={() => void tun(() => gespraech.oeffne(bezugAus(sitzung, a.text)))} />{/if}
+      {#if gespraech.geht(a.text)}<Knopf text="Assistent" symbol="comments" klein frei gesperrt={wartet} onclick={() => void tun(() => gespraech.oeffne(bezugAus(sitzung, a.text)))} />{/if}
     </div>
   {:else if schritt === "klartext"}
     <Seitenwahl buch={sitzung.buch.id} stelle={fundstelle(a)} onzurueck={() => (schritt = "tun")} onfertig={zu} />

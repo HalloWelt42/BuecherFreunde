@@ -3,7 +3,6 @@
   // (lib/teile/Sichtliste.svelte), die Zahlen im Kopf zählen immer alle (BF-47).
   import type { Lesesitzung } from "../../lib/leser/sitzung.svelte";
   import { bezugAus } from "../../lib/leser/bezug";
-  import { anschluesse } from "../../lib/stand/anschluesse.svelte";
   import { gespraech } from "../../lib/stand/gespraech.svelte";
   import Haekchen from "../../lib/teile/Haekchen.svelte";
   import Knopf from "../../lib/teile/Knopf.svelte";
@@ -60,7 +59,7 @@
   </section>
 {/if}
 
-{#if anschluesse.jetzt.assistent}<Knopf text="Im Assistenten fragen" symbol="comments" klein onclick={() => gespraech.oeffne(bezugAus(sitzung, sitzung.auswahl?.text))} />{/if}
+{#if gespraech.geht(sitzung.auswahl?.text)}<Knopf text="Im Assistenten fragen" symbol="comments" klein onclick={() => gespraech.oeffne(bezugAus(sitzung, sitzung.auswahl?.text))} />{/if}
 
 <style>
   section,

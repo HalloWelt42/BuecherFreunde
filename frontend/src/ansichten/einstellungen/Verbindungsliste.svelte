@@ -13,8 +13,8 @@
     text: string;
     oeffnen: string;                  // Adresse der Anwendung des Dienstes: statt "Prüfen" ein Knopf "Öffnen"
   }
-  // Assistent und Nachschlag sind eigene Anwendungen; ihre Zeile öffnet sie, geprüft werden sie mit allen anderen
-  let adressen = $derived<Record<string, string>>({ assistent: verbindungen.assistent, nachschlag: anschluesse.jetzt.nachschlag });
+  // Der Nachschlag ist eine eigene Anwendung; seine Zeile öffnet sie, geprüft wird er mit allen anderen
+  let adressen = $derived<Record<string, string>>({ nachschlag: anschluesse.jetzt.nachschlag });
   let zeilen = $derived<Zeile[]>([
     { name: "BücherFreunde", ...verbindungen.app, oeffnen: "" },
     ...verbindungen.liste.map((v) => ({ name: v.name, stand: v.stand, text: v.text, oeffnen: adressen[v.kennung] ?? "" })),

@@ -15,7 +15,7 @@ schluessel_orte:
   - "pi5b: `{{wurzel}}/daten/bestand/schluessel.json`, Modus 0600 (Schlüssel, die in der App eingetragen sind: Ersteinrichtung, Anschlüsse, Umzug; gelten vor den Dateien unter `zugang/`)"
   - "pi5b: `{{wurzel}}/.env` (Orte, Port, Adresse der Kellerwolke, Pfad zur Schlüsseldatei)"
 einrichten: einrichten.sh
-stand: 0403822
+stand: fef0183
 ---
 
 # BücherFreunde (Neubau)
@@ -42,7 +42,10 @@ nach `Bücher` um. Doppel, fremde Formate und Unlesbares bleiben liegen und steh
 - Ohne sie läuft sie weiter, ihr fehlt nur die Fähigkeit: [[Fundus]] für die Suche nach Bedeutung, die [[Vertonung]] zum
   Vorlesen und für die Ansagen der Kinder (`VERTONUNG_URL`, angemeldet mit dem App-Zugang der Kellerwolke; private Stimmen nur, wenn
   die Vertonung BücherFreunde unter "Private Stimmen für" führt; ohne sie die Stimmen des Geräts), Nachschlag zum Nachschlagen im Leser (`NACHSCHLAG_URL`; ohne ihn schlägt der Leser im öffentlichen Lexikon
-  im Netz nach, solange `WIKIPEDIA_ENABLED` an ist), Assistent für das Gespräch über eine Stelle (`ASSISTENT_URL`). Ohne [[Kellerwolke]] gelten eigene Konten und die Ablage auf dem Gerät; hier ist sie angeschlossen.
+  im Netz nach, solange `WIKIPEDIA_ENABLED` an ist). Ohne [[Kellerwolke]] gelten eigene Konten und die Ablage auf dem Gerät; hier ist sie angeschlossen.
+- Der Assistent im Leser und auf der Buchseite ist kein eigener Dienst: BücherFreunde sucht passende Stellen über den [[Fundus]] und
+  lässt die KI der [[Leitstelle]] daraus antworten, mit Belegen zum Anklicken. Ohne Leitstelle fehlt er, ohne Fundus beantwortet er
+  nur Fragen zu einer gewählten Stelle. Den Verlauf merkt sich nur das Fenster. Seine Anweisung steht in den Einstellungen bei der KI.
 - Codestellen in Lehrbüchern erkennt die App selbst (im Hintergrund, je Buch einmal, Begleiter `codestellen.json` neben
   dem Volltext). Ausgeführt werden sie in der Sandbox der Codeschmiede (`CODESCHMIEDE_URL`; die Codeschmiede muss
   `bücherfreunde` in "Sandbox für Apps" führen), eingeschätzt von der lokalen KI über die Leitstelle (`LEITSTELLE_ADRESSE`,

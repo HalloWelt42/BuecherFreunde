@@ -104,7 +104,7 @@
       <Knopf text="Vorlesen" symbol="volume-low" klein frei onclick={() => tun(() => { vorlesen.pruefe(); vorlesen.entsperre(); vorlesen.lies(text(), a!.titel); })} />
       <Knopf text="Kopieren" symbol="copy" klein frei onclick={() => tun(() => void kopiere())} />
       <Knopf text="In die Schnellnotiz" symbol="note-sticky" klein frei onclick={() => tun(inDieNotiz)} />
-      {#if anschluesse.jetzt.assistent}<Knopf text="Im Assistenten fragen" symbol="comments" klein frei onclick={() => tun(() => gespraech.oeffne({ text: text().slice(0, 4000), titel: a!.titel }))} />{/if}
+      {#if gespraech.geht(text())}<Knopf text="Im Assistenten fragen" symbol="comments" klein frei onclick={() => tun(() => gespraech.oeffne({ text: text().slice(0, 4000), titel: a!.titel }))} />{/if}
     </div>
   </Menue>
 {/if}

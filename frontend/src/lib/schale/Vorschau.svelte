@@ -7,7 +7,6 @@
   import { trenneKategorien } from "../katalog";
   import { leseAdresse, leseKnopf, lesestand, standText } from "../lesestand";
   import { merkmale } from "../stand/merkmale.svelte";
-  import { anschluesse } from "../stand/anschluesse.svelte";
   import { bestand } from "../stand/bestand.svelte";
   import { gespraech } from "../stand/gespraech.svelte";
   import { wahl } from "../stand/wahl.svelte";
@@ -58,11 +57,11 @@
         {#if buch.page_count}<dt>Seiten</dt><dd class="zahl">{zahl(buch.page_count)}</dd>{/if}
         {#if ablage?.wolke}<dt>Liegt in</dt><dd>{ablageText(ablage.wolke)}</dd>{/if}
       </dl>
-      {#if ablage?.wissen || anschluesse.jetzt.assistent}
+      {#if ablage?.wissen || gespraech.geht()}
         <div class="platte karte">
           <h2><Symbol name="brain" />Wissen</h2>
           {#if ablage?.wissen}<p class="klein">{ablage.wissen.text}</p>{/if}
-          {#if anschluesse.jetzt.assistent}<Knopf text="Im Assistenten fragen" symbol="comments" klein onclick={() => gespraech.oeffne({ buch: buch!.id, titel: buch!.title })} />{/if}
+          {#if gespraech.geht()}<Knopf text="Im Assistenten fragen" symbol="comments" klein onclick={() => gespraech.oeffne({ buch: buch!.id, titel: buch!.title })} />{/if}
         </div>
       {/if}
     {:else}

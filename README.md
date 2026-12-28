@@ -160,13 +160,12 @@ Alles hier ist freiwillig. Fehlt ein Anschluss, fehlt nur seine Fähigkeit, und 
 | Anschluss | Einstellung | Ohne ihn |
 |---|---|---|
 | Kellerwolke (Ablage und Anmeldung) | `KELLERWOLKE_URL` und App-Zugang | Bücher liegen auf dem Gerät; beim ersten Öffnen legt man ein eigenes Konto an; der Eingangsordner liegt dann auf dem Gerät (`EINGANGSORDNER_DIR`) |
-| Fundus (Suche nach Bedeutung) | `FUNDUS_URL`, `FUNDUS_SAMMLUNG` | Suche nach Wörtern |
-| Assistent | `ASSISTENT_URL` | kein Gespräch über Stellen |
+| Fundus (Suche nach Bedeutung) | `FUNDUS_URL`, `FUNDUS_SAMMLUNG` | Suche nach Wörtern; der Assistent antwortet nur zu einer gewählten Stelle |
 | Nachschlag (Lexika, Handbücher) | `NACHSCHLAG_URL` | Nachschlagen im öffentlichen Lexikon im Netz (`WIKIPEDIA_ENABLED`), abgeschaltet keins |
 | Codeschmiede (Sandbox) | `CODESCHMIEDE_URL`, dazu `CODESTELLEN_JE_RUNDE`, `VORPRUEFUNG_ABSTAND_S` | Codestellen werden erkannt, aber nicht ausgeführt (docs/neubau/AUSFUEHREN.md) |
 | Klartext (Handschrift) | `KLARTEXT_URL`, `SCHREIB_APPS` | keine Taste zum Ausfüllen einer Seite; vorhandene Eintragungen bleiben zu sehen (docs/neubau/EINTRAGUNGEN.md) |
 | Klartext (Textstellen) | `KLARTEXT_URL`, `KLARTEXT_SCHLUESSEL_DATEI` | keine Taste, die ein Zitat in eine Notiz übernimmt (docs/neubau/TEXTSTELLEN.md) |
-| Leitstelle (KI) | `LEITSTELLE_ADRESSE`, `LEITSTELLE_SCHLUESSEL_DATEI`, `KI_MODELL` | Einordnen von Hand, Vorprüfung der Codestellen nur per Lauf (docs/LEITSTELLE.md) |
+| Leitstelle (KI) | `LEITSTELLE_ADRESSE`, `LEITSTELLE_SCHLUESSEL_DATEI`, `KI_MODELL` | kein Assistent und keine Fragen an ein Buch, Einordnen von Hand, Vorprüfung der Codestellen nur per Lauf (docs/LEITSTELLE.md) |
 | Vertonung (Vorlesen, Ansagen) | `VERTONUNG_URL` und der App-Zugang der Kellerwolke | vorgelesen wird mit den Stimmen des Geräts (docs/neubau/STIMMEN.md) |
 | Texterkennung (Programm im Abbild) | `TEXTERKENNUNG_SPRACHEN`, `TEXTERKENNUNG_KERNE` | Seiten eingescannter Bücher bleiben Bilder, die Textansicht weist auf das Original hin (docs/neubau/TEXTERKENNUNG.md) |
 | Nachbesserung erkannter Seiten (Leitstelle, Text- oder Bildmodell) | `TEXTERKENNUNG_KI_MODELL`, `TEXTERKENNUNG_KI_SEITEN` | Erkannte Seiten bleiben, wie die klassische Erkennung sie liest; keine Taste Nachbessern (docs/neubau/TEXTERKENNUNG.md) |

@@ -83,7 +83,7 @@ Aufbau: `frontend/src/stil` (Marken, Glas, Schale, Teile, je Ansicht eine Datei,
 | Relevanz in Prozent | entfallen (30 war falsch), die Reihenfolge bleibt | - |
 | Nur `<mark>` aus dem Text, sonst Text (9) | `lib/auszug` | ja (Test) |
 | Neu: Bedeutung und Beides, ohne Rechner gelten die Wörter | `Suchlauf`, `Sinntreffer` | Ausfall ja, Treffer nachgebaut |
-| Neu: im Assistenten fragen | `Antwort`, Adresse aus /api/config/oberflaeche mit `?frage=` | Verweis ja |
+| Neu: im Assistenten fragen | `Antwort` öffnet das `Assistentenfenster` mit der Frage an alle Bücher (BF-158) | ja |
 
 ## 6 Buchseite
 
@@ -145,12 +145,14 @@ Aufbau: `frontend/src/stil` (Marken, Glas, Schale, Teile, je Ansicht eine Datei,
 | Zoom in Stufen (21), 100 %, Tasten | Feld | ja |
 | Fortlaufend, Seitenbreite, ganze Seite, Doppelseite, Einzelseite, nur Text | Feld | ja |
 | Papier hell, Sepia, dunkel, Kontrast | Feld | ja |
+| Kästen im EPUB (Infoboxen, Codeblöcke, Tabellenköpfe) folgen dem Papier (BF-159): Farbe des Buchs einmal je Kapitel gelesen, auf das Papier umgerechnet, Schrift je Kasten mit Kontrast ab 4,5; durchsichtige Schaubilder auf dunklem Papier mit heller Platte | `leser/epub/kasten` | ja |
 | Fundstelle aus ?q und ?stelle, nie gespeichert | Textebene | ?q ja, ?stelle nein |
 | Auswahlmenü: markieren (16 Farben), Kopieren, Vorlesen, Schnellnotiz, Buchnotiz neu, anhängen, ersetzen; schließt beim Abwählen (23) | `Auswahlmenue` | ja bis auf Vorlesen, Kopieren, Ersetzen |
 | Textstelle in Klartext übernehmen (HELF-685, Entwurf textstellen Fassung 1): Taste im Auswahlmenü und an jeder Markierung, dann Seite suchen, zuletzt benutzte zuerst, oder neue Seite; ein Tipp hängt an | `Auswahlmenue`, `Markierungskarte`, `Seitenwahl` | Tests |
 | Vorlesen: siehe unten (BF-27) | Menü oben, am Telefon im Feld, im Vollbild am Zeichen oben rechts | ja, mit nachgestelltem Sprechdienst |
 | Vollbild, mit Ersatz ohne Browservollbild: Blatt bis an alle Kanten, auch hinter Kerbe und Home-Balken, `theme-color` in Blattfarbe; nur das Zeichen zum Verlassen schwebt, 18 von links und 5 von oben, Tippfläche 44 (BF-21) | `Leserahmen`, `stand/blattgrund`, `stil/leser.css` | alle Formate, hell und dunkel, 390, 844 quer, 834, 1440; echtes Vollbild des Browsers nein |
 | Innerer Rand 0 bis 120, je Gerät gemerkt, in PDF als Text, MD, TXT, EPUB und MOBI (BF-21) | `leser/blattrand`, `Randregler` | ja |
+| Breite des Blatts (BF-157): Schmal, Mittel, Breit, Voll und genauer Regler 320 bis 1600, je Gerät gemerkt, in PDF, EPUB, MD und TXT; Voll folgt dem Fenster, im geblätterten PDF zählt ab Breit nur noch die Breite; am Telefon ohne Wahl, dort füllt das Blatt sie | `leser/leseraum`, `Breitenregler` | ja |
 | Schriften (BF-22): zwölf an einer Stelle in drei Gruppen (mit Serifen, ohne Serifen, für leichteres Lesen), lokal über npm, nur lateinisch 400, 400 kursiv, 700; geladen erst, wenn gewählt oder die Auswahl offen ist, im EPUB nur die gewählte im Rahmen; gemerkte Wahl bleibt | `leser/schriften`, `Schriftwahl` | ja; Startseite 466,41 auf 466,99 kB (gzip +0,16 kB), CSS gleich |
 | Tasten einer Gruppe gleich breit und gleich hoch (BF-21) | `.tastenraster` in `stil/leser.css` | gemessen 360, 390, 1440, sehr groß |
 | Herunterladen, im Browser öffnen, Hinweis nach 4 Sekunden | Feld, `Ladehinweis` | nein |

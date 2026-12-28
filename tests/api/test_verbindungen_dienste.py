@@ -1,24 +1,22 @@
-"""Assistent und Nachschlag unter den Verbindungen (BF-92): eine echte, kurze Prüfung statt einer fest grauen Lampe, gegen
-Attrappen der Dienste; das öffentliche Lexikon im Netz wird dafür nur gefragt, solange es noch nie gefragt wurde."""
+"""Der Nachschlag unter den Verbindungen (BF-92): eine echte, kurze Prüfung statt einer fest grauen Lampe, gegen eine
+Attrappe des Dienstes; das öffentliche Lexikon im Netz wird dafür nur gefragt, solange es noch nie gefragt wurde."""
 
 import httpx
 import pytest
 
 from backend.app.core.config import settings
-from backend.app.services import gespraech, lexikon_nachschlag
+from backend.app.services import lexikon_nachschlag
 from tests.quellen_netz import antwort, mitschnitt
 
-ASSISTENT = "https://assistent.test"
 NACHSCHLAG = "https://nachschlag.test"
 ANDERE = ("kellerwolke_url", "fundus_url", "codeschmiede_url", "leitstelle_adresse")
 
 
 @pytest.fixture
 def nur_dienste(monkeypatch):
-    """Nur Assistent und Nachschlag eingetragen; was sie antworten, legt der Test fest (`antworten[weg]`)."""
+    """Nur der Nachschlag ist eingetragen; was er antwortet, legt der Test fest (`antworten[weg]`)."""
     for name in ANDERE:
         monkeypatch.setattr(settings, name, "")
-    monkeypatch.setattr(settings, "assistent_url", ASSISTENT)
     monkeypatch.setattr(settings, "nachschlag_url", NACHSCHLAG)
     antworten: dict[str, httpx.Response | Exception] = {}
 
@@ -28,43 +26,31 @@ def nur_dienste(monkeypatch):
             raise a
         return a
 
-    for dienst, adresse in ((gespraech.dienst, ASSISTENT), (lexikon_nachschlag.dienst, NACHSCHLAG)):
-        dienst._client = httpx.AsyncClient(base_url=adresse, transport=httpx.MockTransport(senden))
+    lexikon_nachschlag.dienst._client = httpx.AsyncClient(base_url=NACHSCHLAG, transport=httpx.MockTransport(senden))
     yield antworten
-    for dienst in (gespraech.dienst, lexikon_nachschlag.dienst):
-        dienst._client = None
+    lexikon_nachschlag.dienst._client = None
 
 
 async def _verbindungen(client, auth_headers) -> dict[str, dict]:
     return {v["kennung"]: v for v in (await client.get("/api/verbindungen", headers=auth_headers)).json()}
 
 
-async def test_beide_antworten(client, auth_headers, nur_dienste):
-    nur_dienste["assistent.test/api/v1/ich"] = httpx.Response(200, json={"id": "x", "name": "BücherFreunde", "app": "buecherfreunde"})
+async def test_nachschlag_antwortet(client, auth_headers, nur_dienste):
     nur_dienste["nachschlag.test/api/v1/buecher"] = httpx.Response(200, json={"buecher": [{"kennung": "a", "titel": "A"}, {"kennung": "b", "titel": "B"}]})
     v = await _verbindungen(client, auth_headers)
-    assert v["assistent"] == {"kennung": "assistent", "name": "Assistent", "stand": "gut", "text": "Chat für alle Fragen, auch zu Stellen im Buch"}
+    assert list(v) == ["nachschlag"]
     assert v["nachschlag"] == {"kennung": "nachschlag", "name": "Nachschlag", "stand": "gut", "text": "2 Lexika und Handbücher zum Nachschlagen beim Lesen"}
 
 
 async def test_ausfall_mit_grund(client, auth_headers, nur_dienste):
-    nur_dienste["assistent.test/api/v1/ich"] = httpx.ConnectError("weg")
     nur_dienste["nachschlag.test/api/v1/buecher"] = httpx.Response(500, json={"detail": "Index wird gebaut"})
     v = await _verbindungen(client, auth_headers)
-    assert v["assistent"]["stand"] == "schlecht" and v["assistent"]["text"] == "Der Assistent antwortet nicht"
     assert v["nachschlag"]["stand"] == "schlecht" and v["nachschlag"]["text"] == "Nachschlag: Index wird gebaut"
-
-
-async def test_assistent_ohne_app_zugang_warnt(client, auth_headers, nur_dienste):
-    nur_dienste["assistent.test/api/v1/ich"] = httpx.Response(200, json={"id": "x", "name": "jemand", "app": ""})
-    nur_dienste["nachschlag.test/api/v1/buecher"] = httpx.Response(200, json={"buecher": []})
-    v = await _verbindungen(client, auth_headers)
-    assert v["assistent"]["stand"] == "warn" and "nicht als App" in v["assistent"]["text"]
 
 
 async def test_lexikon_im_netz_nur_aus_dem_gemerkten(client, auth_headers, netz, monkeypatch):
     """Die Verbindungen fragen das öffentliche Lexikon nie selbst; sie zeigen, was beim Nachschlagen oder "Neu prüfen" kam."""
-    for name in (*ANDERE, "assistent_url", "nachschlag_url"):
+    for name in (*ANDERE, "nachschlag_url"):
         monkeypatch.setattr(settings, name, "")
     monkeypatch.setattr(settings, "wikipedia_enabled", True)
     v = await _verbindungen(client, auth_headers)
@@ -84,12 +70,16 @@ async def test_haengender_dienst_haelt_die_liste_nicht_auf(client, auth_headers,
     async def haengt(*_a, **_k):
         await asyncio.sleep(60)
 
+    async def antwortet():
+        return {"kennung": "leitstelle", "name": "Leitstelle", "stand": "gut", "text": "da"}
+
     monkeypatch.setattr(neubau, "FRIST_S", 0.05)
-    monkeypatch.setattr(gespraech, "stand", haengt)
-    nur_dienste["nachschlag.test/api/v1/buecher"] = httpx.Response(200, json={"buecher": []})
+    monkeypatch.setattr(neubau, "_nachschlag", haengt)
+    monkeypatch.setattr(settings, "leitstelle_adresse", "https://leitstelle.test")
+    monkeypatch.setattr(neubau, "_leitstelle", antwortet)
     v = await _verbindungen(client, auth_headers)
-    assert v["assistent"] == {"kennung": "assistent", "name": "Assistent", "stand": "schlecht", "text": "antwortet nicht binnen 0 Sekunden"}
-    assert v["nachschlag"]["stand"] == "gut"
+    assert v["nachschlag"] == {"kennung": "nachschlag", "name": "Nachschlag", "stand": "schlecht", "text": "antwortet nicht binnen 0 Sekunden"}
+    assert v["leitstelle"]["stand"] == "gut"
 
 
 async def test_fundus_eine_lampe_ohne_geraetenamen(client, auth_headers, nur_dienste, monkeypatch):

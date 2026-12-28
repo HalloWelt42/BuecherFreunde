@@ -51,10 +51,9 @@ class Settings(BaseSettings):
     # Eingangsordner auf dem Gerät (ohne Kellerwolke): was hier liegt, nimmt die App jede Minute auf und zieht es um
     eingangsordner_dir: Path = _project_root() / "eingangsordner"
 
-    # Fundus (Suche nach Bedeutung) und Assistent; leer: die Fähigkeit fehlt, die App läuft weiter
+    # Fundus (Suche nach Bedeutung); leer: die Fähigkeit fehlt, die App läuft weiter
     fundus_url: str = ""
     fundus_sammlung: str = "Bücher"
-    assistent_url: str = ""
     nachschlag_url: str = ""           # Nachschlagen in Lexika und Handbüchern; leer: die Fähigkeit fehlt
     # Vorlesen und feste Ansagen über die Vertonung (BF-14), angemeldet mit dem App-Zugang der Kellerwolke; leer: nur die Stimme des Geräts
     vertonung_url: str = ""
@@ -166,6 +165,7 @@ class Settings(BaseSettings):
     gutenberg_katalog_tage: int = Field(default=7, ge=1)       # älter als so viele Tage: die nächtliche Pflege erneuert ihn
     gutenberg_suche_geduld_s: float = Field(default=120, gt=0)  # so lange wartet "Bei Gutendex suchen" auf eine Antwort
     buchfrage_stellen: int = Field(default=8, ge=1, le=30)    # so viele Stellen nach Bedeutung liest die KI je Frage an ein Buch (BF-151)
+    gespraech_runden: int = Field(default=6, ge=0, le=50)     # so viele frühere Runden liest die KI im Gespräch mit (BF-158)
     gnd_geduld_s: float = Field(default=45, gt=0)              # die Normdatei braucht zeitweise über 20 s (gemessen BF-146)
     quellen_kontakt: str = ""          # freiwillig: Adresse einer Seite oder Mail im Ausweis der App, manche Quellen erlauben damit mehr
     quellen_hintergrund_tag: int | None = Field(default=None, ge=1)  # gesetzt: höchstens so viele Anfragen je Quelle und Tag in Hintergrundläufen; leer: die Grenze jeder Quelle (quellen/regeln.py, BF-146)

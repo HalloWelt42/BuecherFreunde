@@ -1,11 +1,10 @@
-// Lampen unten in der Leiste und Kacheln in den Einstellungen: Dienste, Fassung, Adresse des Assistenten. Die KI steht als
-// Leitstelle in der Liste des Servers, wie jede andere Verbindung.
+// Lampen unten in der Leiste und Kacheln in den Einstellungen: Dienste und Fassung. Die KI steht als Leitstelle
+// in der Liste des Servers, wie jede andere Verbindung.
 import { get } from "../api/client";
 import { healthCheck, ladeVersion } from "../api/config";
 import { ladeVerbindungen } from "../api/orte";
 import type { Guete, Verbindung } from "../typen";
 import { darfAbrufen } from "./abrufe";
-import { anschluesse } from "./anschluesse.svelte";
 
 export interface Dienststand {
   stand: Guete | "aus";
@@ -14,7 +13,7 @@ export interface Dienststand {
 
 const PRUEFT: Dienststand = { stand: "aus", text: "wird geprüft" };
 // Reihenfolge nach Bedeutung (BF-64): erst was die App zum Laufen braucht, dann die Zusätze; Unbekanntes hinten, wie geliefert
-const RANG = ["kellerwolke", "leitstelle", "vertonung", "fundus", "klartext", "textstellen", "codeschmiede", "assistent", "nachschlag"];
+const RANG = ["kellerwolke", "leitstelle", "vertonung", "fundus", "klartext", "textstellen", "codeschmiede", "nachschlag"];
 
 export function nachRang(liste: Verbindung[]): Verbindung[] {
   const platz = (v: Verbindung) => (RANG.includes(v.kennung) ? RANG.indexOf(v.kennung) : RANG.length);
@@ -28,7 +27,6 @@ class Verbindungen {
   app = $state<Dienststand>(PRUEFT);
   fassung = $state("");
   neueFassung = $state("");
-  assistent = $derived(anschluesse.jetzt.assistent);
   #uhr: ReturnType<typeof setInterval> | undefined;
 
   starte(): void {

@@ -71,7 +71,7 @@ from backend.app.zeitschrift.einordnen import einordnen as zeitschrift_einordnen
 from backend.app.angabenpflege.lauf import glaetten_lauf
 from backend.app.einrichtung.nachfuehren import nachfuehren
 from backend.app.codestellen.vorpruefung import vorpruefer
-from backend.app.services import bedeutung, gespraech, nachschlagen, pflege
+from backend.app.services import bedeutung, nachschlagen, pflege
 from backend.app.services.ausfuehren import sandbox
 from backend.app.katalog.bestandslauf import bestandslauf
 from backend.app.katalog.kategorien import anleitung_nachziehen
@@ -184,7 +184,6 @@ async def lifespan(app: FastAPI):
     await bedeutung.schliessen()
     await nachschlagen.schliessen()
     await klartext.schliessen()
-    await gespraech.dienst.schliessen()
     await vertonung.verbund.schliessen()
     await wolke.schliessen()
     await anmeldung_schliessen()

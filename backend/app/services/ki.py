@@ -18,7 +18,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any, Literal
 
 import httpx
@@ -26,6 +26,7 @@ from appkern.leitstelle import (
     Abgebrochen, DienstFehler, Gesperrt, KeinModell, Leitstelle, LeitstellenFehler, Modell, Nachricht, NichtErlaubt, NichtErreichbar,
     Prioritaet, SchluesselUngueltig, Ungueltig, geduldig,
 )
+from appkern.leitstelle.modelle import Ereignis
 from pydantic import BaseModel, Field
 
 from backend.app.ablage.wolke import _pruefung
@@ -249,6 +250,16 @@ class Ki:
             if geduld:
                 return await geduldig(fragen, was=f"{APP}: {titel}", pruefen=pruefen)
             return await fragen()
+        except LeitstellenFehler as f:
+            raise fehler(f, self.modell()) from f
+
+    async def strom(self, nachrichten: Sequence[Nachricht], *, titel: str, prioritaet: Prioritaet | None = None,
+                    **optionen: Any) -> AsyncIterator[Ereignis]:
+        """Eine Antwort, während sie entsteht (Gespräch, BF-158): Stücke, `Wartet` mit Grund, zuletzt `Ende`. Wer nicht weiter
+        liest, beendet damit auch die Arbeit in der Leitstelle."""
+        try:
+            async for e in self.leitstelle().chat_strom(nachrichten, modell=await self.fuer(), titel=titel, prioritaet=prioritaet, **optionen):
+                yield e
         except LeitstellenFehler as f:
             raise fehler(f, self.modell()) from f
 

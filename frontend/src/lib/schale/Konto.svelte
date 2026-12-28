@@ -32,7 +32,7 @@
   }
 </script>
 
-<p class="leise">Eine Anmeldung für Bücher, Hochladen{anschluesse.jetzt.assistent ? " und Assistent" : " und Einstellungen"}.</p>
+<p class="leise">Eine Anmeldung für Bücher, Hochladen und Einstellungen.</p>
 {#if eigen && offen}
   <form class="formular" onsubmit={aendere}>
     <label class="feld">Bisheriges Kennwort<input class="eingabe" type="password" autocomplete="current-password" bind:value={alt} disabled={laeuft} /></label>

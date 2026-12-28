@@ -23,7 +23,7 @@ verzichtet dann auf die Funktion und nennt den Grund.
 | Leitstelle, KI | Einordnen erst mit Regeln, dann KI; Vorprüfung erst Lauf, dann KI | Läufe ruhen mit Grund | Gründe in Worten, Hintergrund wartet |
 | Sprechdienst | Sprechdienst, sonst Stimmen des Geräts; Ansagen als fertige Töne | Stimmen des Geräts | Fehler mit Grund |
 | Nachschlag | Nachschlag, sonst Lexikon im Netz, sonst ausgeblendet | Lexikon im Netz oder ausgeblendet | Fehler mit Grund |
-| Assistent | eine Schicht | ausgeblendet | Fehler mit Grund |
+| Assistent (BF-158) | Stellen über den Fundus, Antwort über die Leitstelle; ohne Fundus nur zu einer gewählten Stelle | ohne Leitstelle ausgeblendet | Fehler mit Grund |
 | Codeschmiede | Erkennung der Codestellen läuft immer | Taste und Editor fehlen | Grund |
 | Fundus | Wortsuche bleibt | ausgeblendet | Grund |
 | Quellen | jede abschaltbar; Vorrat, Pausen, Sicherung nach Ausfällen; nacheinander bis eine etwas weiß | Hinweis statt Angabe | Pause mit Grund |
@@ -45,12 +45,13 @@ verzichtet dann auf die Funktion und nennt den Grund.
 9. Ist der Sprechdienst eingerichtet, aber weg, gibt es keine Stimme statt der Stimmen des Geräts; fehlt ein Ton einer
    Kinderansage, bleibt sie still.
 10. Ist der Nachschlag eingetragen, aber weg, gibt es keinen Rückfall auf das Lexikon im Netz.
-11. Im Antwortstrom des Assistenten werden Fehler nicht gefangen; die Antwort bricht ab statt mit Grund zu enden.
-12. Die Ablage-Ansicht eines Buchs wartet bis 45 Sekunden auf den Fundus.
-13. Bei den Lücken in Sammlungen gilt ein früher Ausfall einer Quelle als endgültig gescheitert.
+11. Die Ablage-Ansicht eines Buchs wartet bis 45 Sekunden auf den Fundus.
+12. Bei den Lücken in Sammlungen gilt ein früher Ausfall einer Quelle als endgültig gescheitert.
 
 Erledigt mit BF-92 (0.43.2): Assistent und Nachschlag werden unter den Verbindungen echt geprüft; die Verbindungen werden
 zugleich geprüft, jede mit einer Frist von 8 Sekunden.
+
+Erledigt mit BF-158 (0.77.0): der Assistent ist kein eigener Dienst mehr; Fehler im Antwortstrom kommen mit Grund an.
 
 ## Offen
 

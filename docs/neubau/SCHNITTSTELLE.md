@@ -266,7 +266,18 @@ Ist der Rechner aus, gilt `verfuegbar: false` mit `grund`; die Suche nach Wörte
   `abschnitte`; fehlende und verborgene fallen weg. Gelöscht wird Buch für Buch mit `DELETE /api/books/{id}`, so sieht man den
   Fortschritt. `POST /api/books/bulk` mit `loeschen` und `DELETE /api/books/kategorie/{id}/buecher` gehen in einer Anfrage
   denselben Weg: beim ersten Fehler ist Schluss, 502 `"1 von 3 Büchern gelöscht, die übrigen bleiben: ..."`
-- `GET /api/config/oberflaeche` -> `{assistent: "https://..."}` Adresse des Assistenten für "Im Assistenten fragen"
+- `GET /api/config/oberflaeche` -> `{anschluesse: {...}}` was angeschlossen ist (core/anschluesse.py); die Oberfläche zeigt nur das
+
+## Gespräch über ein Buch (BF-158)
+
+- `POST /api/gespraech` `{frage, stelle: {buch, seite, text}, verlauf: [{frage, stelle, antwort}], quelle}` -> Strom aus Zeilen, je ein
+  JSON. `quelle` sagt, woraus geantwortet wird: `stelle` (nur der gewählte Text, ohne Suche), `buch` (Stellen aus diesem Buch) oder
+  `buecher` (aus allen, die das Profil sieht). Der Server merkt sich nichts, das Fenster schickt den Verlauf mit; gelesen werden die
+  letzten `GESPRAECH_RUNDEN` Runden
+- Zeilen: `{art: "stand", text}` was gerade geschieht, `{art: "text", text}` ein Stück der Antwort, zuletzt `{art: "ende", fehler,
+  hinweis, belege: [{nummer, buch, titel, seite, gedruckt}]}`. Belege nennt sie nur für Nummern, die in der Antwort stehen
+- Wer den Strom schließt, hält auch die KI an. Ohne Leitstelle 503, ein verborgenes Buch 404
+- Die Anweisung heißt `gespraech` und ist in den Einstellungen pflegbar wie die übrigen
 
 ## Quellen für Angaben (BF-23)
 

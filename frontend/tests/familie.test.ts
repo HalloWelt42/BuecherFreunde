@@ -208,13 +208,12 @@ describe("Rechte an einer Stelle", () => {
   });
 
   it("blendet die KI aus, wenn das Profil sie nicht hat", () => {
-    anschluesse.jetzt = { ...anschluesse.jetzt, ki: true, assistent: "Assistent", bedeutung: true };
+    anschluesse.jetzt = { ...anschluesse.jetzt, ki: true, bedeutung: true };
     ich.setze(ichAls(profil(), ["lesen"]));
     expect(anschluesse.jetzt.ki).toBe(false);
-    expect(anschluesse.jetzt.assistent).toBe("");
     ich.setze(ichAls(profil(), ["lesen", "ki"]));
     expect(anschluesse.jetzt.ki).toBe(true);
-    anschluesse.jetzt = { ...anschluesse.jetzt, ki: false, assistent: "", bedeutung: false };
+    anschluesse.jetzt = { ...anschluesse.jetzt, ki: false, bedeutung: false };
   });
 });
 

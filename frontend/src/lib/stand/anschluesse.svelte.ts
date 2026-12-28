@@ -6,7 +6,6 @@ export interface Anschluesse {
   ablage: "kellerwolke" | "geraet";
   anmeldung: "kellerwolke" | "eigen";
   bedeutung: boolean;
-  assistent: string;
   /** Adresse des Lexikons; leer: kein Nachschlagen */
   nachschlag: string;
   /** Nachschlag aus den Hausdiensten oder das öffentliche Lexikon im Netz */
@@ -19,7 +18,7 @@ export interface Anschluesse {
   ausfuehren: boolean;
 }
 
-const OHNE: Anschluesse = { ablage: "geraet", anmeldung: "kellerwolke", bedeutung: false, assistent: "", nachschlag: "", nachschlag_art: "", ki: false, vorlesen: false, ausfuellen: false, ausfuehren: false };
+const OHNE: Anschluesse = { ablage: "geraet", anmeldung: "kellerwolke", bedeutung: false, nachschlag: "", nachschlag_art: "", ki: false, vorlesen: false, ausfuellen: false, ausfuehren: false };
 
 class Anschlussstand {
   #roh = $state<Anschluesse>(OHNE);
@@ -34,7 +33,6 @@ class Anschlussstand {
     return {
       ...r,
       ki: r.ki && ki,
-      assistent: ki ? r.assistent : "",
       bedeutung: r.bedeutung && ki,
       nachschlag: ich.darf("nachschlagen") ? r.nachschlag : "",
       ausfuehren: r.ausfuehren && ich.darf("ausfuehren"),

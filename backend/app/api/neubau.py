@@ -16,7 +16,7 @@ from backend.app.familie.sichtbar import Sicht
 from backend.app.core.config import settings
 from backend.app.core.database import db
 from backend.app.eintragungen import kontakt
-from backend.app.services import bedeutung, gespraech, nachschlagen
+from backend.app.services import bedeutung, nachschlagen
 from backend.app.services.ausfuehren import NICHT_ZUGELASSEN, sandbox
 from backend.app.services.ki import ki
 from backend.app.services.lexikon import Lexikon
@@ -64,11 +64,6 @@ async def _leitstelle() -> dict:
     if s.nutzbar:
         return eintrag | ({"stand": "warn", "text": s.grund} if s.grund else {"stand": "gut", "text": f"KI mit {s.modell}"})
     return eintrag | {"stand": "schlecht", "text": s.grund}
-
-
-async def _assistent() -> dict:
-    farbe, text = await gespraech.stand()
-    return {"kennung": "assistent", "name": "Assistent", "stand": farbe, "text": text}
 
 
 async def _nachschlag(lexikon: Lexikon) -> dict:
@@ -125,8 +120,6 @@ async def verbindungen(_=Depends(verify_token)):
         pruefungen.append(("textstellen", "Textstellen in Klartext", _textstellen()))
     if settings.leitstelle_adresse.strip():
         pruefungen.append(("leitstelle", "Leitstelle", _leitstelle()))
-    if settings.assistent_url:
-        pruefungen.append(("assistent", "Assistent", _assistent()))
     if lexikon := nachschlagen.lexikon():
         pruefungen.append(("nachschlag", "Nachschlag", _nachschlag(lexikon)))
     if settings.vertonung_url.strip():
@@ -141,8 +134,7 @@ async def orte_stand(_=Depends(verify_token)):
 
 @router.get("/config/oberflaeche")
 async def oberflaeche(_=Depends(verify_konto)):
-    a = anschluesse()
-    return {"assistent": a.assistent, "anschluesse": a}
+    return {"anschluesse": anschluesse()}
 
 
 @router.get("/books/{buch}/ablage", dependencies=[Depends(braucht("bearbeiten"))])

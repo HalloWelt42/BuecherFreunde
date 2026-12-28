@@ -7,9 +7,9 @@
   let { frage }: { frage: string } = $props();
 </script>
 
-{#if anschluesse.jetzt.assistent}
+{#if gespraech.geht()}
   <Karte titel="Daraus eine Antwort machen" symbol="comments">
-    <p>Der Assistent liest diese Stellen und antwortet mit Belegen. Jeder Beleg springt hierher zurück, an dieselbe Seite.</p>
+    <p>Der Assistent liest diese Stellen und antwortet mit Belegen. Jeder Beleg springt zur Seite im Buch.</p>
     <div class="reihe"><Knopf text="Im Assistenten fragen" symbol="comments" klein onclick={() => { gespraech.oeffne({}); void gespraech.frage(frage); }} />{#if anschluesse.jetzt.nachschlag}<Knopf text="Nachschlagen" symbol="book-atlas" klein onclick={() => nachschlag.oeffne(frage)} />{/if}</div>
   </Karte>
 {/if}
