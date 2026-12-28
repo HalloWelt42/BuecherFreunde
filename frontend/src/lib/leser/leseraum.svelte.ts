@@ -45,50 +45,52 @@ export function teileAuf(r: Raumlage): Aufteilung {
 /** So breit wird eine Seite im PDF beim Einpassen höchstens: die Breite des Blatts. Im Vollbild reicht das Blatt bis an die
  *  Kanten (BF-21), am Telefon füllt es die Breite; Text, Markdown und EPUB behalten auch dort ihre Spaltenbreite. */
 export function hoechsteSeitenbreite(r: { telefon: boolean; vollbild: boolean }): number {
-  return r.telefon || r.vollbild ? Infinity : blattbreite.grenze;
+  return r.telefon || r.vollbild ? Infinity : seitenbreite.grenze;
 }
-
-const SCHLUESSEL = "leser.breite";
-const SCHLUESSEL_VOLL = "leser.breite.voll";
 
 /** Die Breiten zum Antippen in Punkten; "voll" nimmt den ganzen Platz und folgt dem Fenster (BF-157) */
 export const BREITEN: ["schmal" | "mittel" | "breit" | "voll", string, number][] = [["schmal", "Schmal", 540], ["mittel", "Mittel", 720], ["breit", "Breit", 1040], ["voll", "Voll", Infinity]];
 
-/** Breite des Blatts: Textspalte in Text, Markdown und EPUB, Seite im PDF beim Einpassen; je Gerät gemerkt */
+/** Eine Breite, je Gerät gemerkt. erbt: wonach sie sich richtet, solange für sie selbst noch niemand gewählt hat */
 class Blattbreite {
   readonly bereich: Bereich = { min: 320, max: 1600, schritt: 20, vorgabe: 720 };
-  #wert = $state(this.bereich.vorgabe);
-  #voll = $state(lies(SCHLUESSEL_VOLL) === "1");
+  #wert = $state<number | null>(null);
+  #voll = $state<boolean | null>(null);
 
-  constructor() {
-    const g = lies(SCHLUESSEL);
-    if (g) this.#wert = klemme(Number(g) || this.bereich.vorgabe, this.bereich);
+  constructor(private schluessel: string, private erbt?: Blattbreite) {
+    const [gemerkt, voll] = [lies(schluessel), lies(`${schluessel}.voll`) === "1"];
+    if (!gemerkt && !voll) return;
+    this.#wert = klemme(Number(gemerkt) || this.bereich.vorgabe, this.bereich);
+    this.#voll = voll;
+  }
+
+  #waehle(wert: number, voll: boolean): void {
+    this.#wert = wert;
+    this.#voll = voll;
+    merke(this.schluessel, String(wert));
+    if (voll) merke(`${this.schluessel}.voll`, "1");
+    else vergiss(`${this.schluessel}.voll`);
   }
 
   /** Die zuletzt gewählte Breite in Punkten; sie bleibt gemerkt, während das Blatt voll ist */
   get wert(): number {
-    return this.#wert;
+    return this.#wert ?? this.erbt?.wert ?? this.bereich.vorgabe;
   }
   set wert(neu: number) {
-    this.#wert = klemme(neu, this.bereich);
-    merke(SCHLUESSEL, String(this.#wert));
-    this.voll = false;
+    this.#waehle(klemme(neu, this.bereich), false);
   }
 
   /** Das Blatt nimmt den ganzen Platz */
   get voll(): boolean {
-    return this.#voll;
+    return this.#voll ?? this.erbt?.voll ?? false;
   }
   set voll(neu: boolean) {
-    if (neu === this.#voll) return;
-    this.#voll = neu;
-    if (neu) merke(SCHLUESSEL_VOLL, "1");
-    else vergiss(SCHLUESSEL_VOLL);
+    if (neu !== this.voll) this.#waehle(this.wert, neu);
   }
 
   /** So breit wird das Blatt höchstens; Infinity, wenn es voll ist */
   get grenze(): number {
-    return this.#voll ? Infinity : this.#wert;
+    return this.voll ? Infinity : this.wert;
   }
 
   /** Breiter als üblich: geblättert zählt im PDF dann nur noch die Breite, der Rest der Seite kommt als nächster Abschnitt */
@@ -104,7 +106,7 @@ class Blattbreite {
 
   /** Hat an diesem Gerät schon jemand eine Breite gewählt? */
   get gewaehlt(): boolean {
-    return this.#voll || !!lies(SCHLUESSEL);
+    return this.#wert !== null || !!this.erbt?.gewaehlt;
   }
 
   waehle(breite: number): void {
@@ -113,7 +115,11 @@ class Blattbreite {
   }
 }
 
-export const blattbreite = new Blattbreite();
+/** Die Textspalte in Text, Markdown und EPUB */
+export const blattbreite = new Blattbreite("leser.breite");
+/** Die Seite eines PDF beim Einpassen: eine Seite darf den ganzen Platz nehmen, ohne dass Textzeilen so lang werden */
+export const seitenbreite = new Blattbreite("leser.breite.seite", blattbreite);
+export type { Blattbreite };
 
 /** Eine Breite als Maß im Stil: ohne Grenze der ganze Platz */
 export const alsMass = (breite: number): string => (Number.isFinite(breite) ? `${breite}px` : "100%");

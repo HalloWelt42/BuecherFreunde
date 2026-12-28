@@ -10,7 +10,7 @@
   import { bereichszug } from "../../lib/leser/pdf/bereichszug";
   import { Bereichsauswahl, istBereich, Lesung } from "../../lib/leser/pdf/lesung.svelte";
   import { durchsichtig } from "../../lib/leser/farben";
-  import { blattbreite, hoechsteSeitenbreite } from "../../lib/leser/leseraum.svelte";
+  import { hoechsteSeitenbreite, seitenbreite } from "../../lib/leser/leseraum.svelte";
   import type { Codestellenstand } from "../../lib/leser/codestellen.svelte";
   import type { Codestelle } from "../../lib/api/ausfuehren";
   import { gedruckteSeite } from "../../lib/leser/pdf/dokument";
@@ -70,7 +70,7 @@
     return { breite: flaeche!.clientWidth - punkte(s.paddingLeft) - punkte(s.paddingRight), hoehe: flaeche!.clientHeight - punkte(s.paddingTop) - punkte(s.paddingBottom) };
   }
   /** Maß, mit dem die Seite in dieser Ansicht passt: in den freien Platz, höchstens so breit wie das Blatt (BF-36) */
-  export function passend(fuer: Ansicht, nurBreite = !schale.telefon && (schale.vollbild ? blattbreite.voll : blattbreite.ueberHoehe)): number | null {
+  export function passend(fuer: Ansicht, nurBreite = !schale.telefon && (schale.vollbild ? seitenbreite.voll : seitenbreite.ueberHoehe)): number | null {
     return flaeche ? einpassen(fuer, pdf.mass, frei(), hoechsteSeitenbreite(schale), nurBreite) : null;
   }
 
@@ -175,7 +175,7 @@
 
   // Ansicht, Zoom oder Breite des Blatts: neu rechnen, die Seite bleibt
   $effect(() => {
-    void [ansicht, zoom, blattbreite.grenze, schale.vollbild];
+    void [ansicht, zoom, seitenbreite.grenze, schale.vollbild];
     untrack(() => void rechne());
   });
 

@@ -22,7 +22,7 @@
   import Spieler from "./Spieler.svelte";
   import Blattfeinheiten from "./Blattfeinheiten.svelte";
   import Breitenregler from "./Breitenregler.svelte";
-  import { alsMass, blattbreite, teileAuf } from "../../lib/leser/leseraum.svelte";
+  import { alsMass, blattbreite, seitenbreite, teileAuf } from "../../lib/leser/leseraum.svelte";
   import { liesAbHier } from "../../lib/leser/vorlesestart";
   import { kontext, type Angebot } from "../../lib/stand/kontextmenue.svelte";
   import Fokusfeld from "./Fokusfeld.svelte";
@@ -162,7 +162,7 @@
         <h2>Schrift und Papier</h2>
         <Leseartwahl {art} {onart} />
         {@render darstellung()}
-        {#if !schale.telefon}<Breitenregler />{/if}
+        {#if !schale.telefon}<Breitenregler fuer={satz ? blattbreite : seitenbreite} />{/if}
         {#if !schale.telefon}<Blattfeinheiten {sitzung} text={satz} />{/if}
         <Leserwerkzeuge {sitzung} />
       {/if}

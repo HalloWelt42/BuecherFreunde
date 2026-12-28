@@ -7,7 +7,7 @@
   import type { Leseart } from "../../lib/leser/fluss/fluss";
   import { ladefehler, type Ladefehler } from "../../lib/leser/ladefehler";
   import { leseart } from "../../lib/leser/leseart.svelte";
-  import { blattbreite } from "../../lib/leser/leseraum.svelte";
+  import { hoechsteSeitenbreite, seitenbreite } from "../../lib/leser/leseraum.svelte";
   import { Codestellenstand, listingAus } from "../../lib/leser/codestellen.svelte";
   import type { Codestelle } from "../../lib/api/ausfuehren";
   import { anschluesse } from "../../lib/stand/anschluesse.svelte";
@@ -55,7 +55,7 @@
   const start = untrack(() => ziel);
   const speicher = new Positionsspeicher(untrack(() => sitzung.fassung.ort), "pdf");
   const gedruckt = new Gedruckt(mitBuchtext ? untrack(() => buch.id) : null);
-  const ersteAnsicht = ansichtOder(start.ansicht || meine.ansicht, ansichtFuer(leseart.blatt.art, telefon || blattbreite.gewaehlt));
+  const ersteAnsicht = ansichtOder(start.ansicht || meine.ansicht, ansichtFuer(leseart.blatt.art, telefon || seitenbreite.gewaehlt));
 
   let pdf = $state.raw<PdfBuch | null>(null);
   let fehler = $state<Ladefehler | null>(null);
@@ -183,18 +183,29 @@
     merke();
   }
 
-  // Der Knopf Seitenbreite (BF-126) merkt sich, wovon er kam: der zweite Druck geht zu dieser Ansicht und Größe zurück, ohne
-  // Merker (die Seitenbreite kam aus dem Feld oder war schon beim Öffnen gewählt) zu fortlaufend
-  let vorBreite: { ansicht: Ansicht; zoom: number | null } | null = null;
+  // Seitenbreite heißt: der ganze Platz (BF-157). Mit einer gewählten Breite darunter läuft die Seite fortlaufend, so breit wie gewählt
+  let ganzBreit = $derived(ansicht === "breite" && hoechsteSeitenbreite(schale) === Infinity);
+  let gezeigteAnsicht = $derived<Ansicht>(ansicht === "breite" && !ganzBreit ? "scroll" : ansicht);
+
+  function waehleAnsicht(neu: Ansicht | "text") {
+    if (neu === "breite" && !telefon) seitenbreite.voll = true;
+    setzeAnsicht(neu);
+  }
+
+  // Der Knopf Seitenbreite (BF-126) merkt sich, wovon er kam: der zweite Druck geht zu dieser Ansicht, Größe und Breite zurück,
+  // ohne Merker (die Seitenbreite kam aus dem Feld oder war schon beim Öffnen gewählt) zur zuletzt gewählten Breite
+  let vorBreite: { ansicht: Ansicht; zoom: number | null; breite: number } | null = null;
   function schalteBreite() {
-    if (ansicht !== "breite") {
-      vorBreite = { ansicht, zoom };
-      setzeAnsicht("breite");
+    if (!ganzBreit) {
+      vorBreite = { ansicht, zoom, breite: seitenbreite.grenze };
+      waehleAnsicht("breite");
       return;
     }
     const vorher = vorBreite;
     vorBreite = null;
-    setzeAnsicht(vorher?.ansicht ?? "scroll");
+    if (!telefon) seitenbreite.waehle(vorher?.breite ?? seitenbreite.wert);
+    breiteZuvor = seitenbreite.grenze;          // die Größe von vorher gilt, nicht die zur Breite passende
+    setzeAnsicht(vorher?.ansicht ?? (hoechsteSeitenbreite(schale) === Infinity ? "scroll" : "breite"));
     if (vorher?.ansicht === "scroll" && vorher.zoom !== null) {
       zoom = vorher.zoom;
       merke();
@@ -206,7 +217,7 @@
 
   function setzeArt(neu: Leseart) {
     leseart.blatt.setze(neu);
-    if (artVon(ansicht) !== neu) nimmAnsicht(letzte[neu] ?? ansichtFuer(neu, telefon || blattbreite.gewaehlt));
+    if (artVon(ansicht) !== neu) nimmAnsicht(letzte[neu] ?? ansichtFuer(neu, telefon || seitenbreite.gewaehlt));
     // Ein Buch mit eigener Ansicht behält seine eigene; alle anderen folgen der Wahl des Geräts
     if (meine.ansicht) ansichtGewaehlt = true;
     merke();
@@ -218,7 +229,7 @@
       // Ganz zu sehen ist die Seite wieder ohne eigene Größe; das beendet auch eine Breite über die Höhe hinaus
       const ganz = seiten?.passend(ansicht, false) ?? null;
       zoom = ganz !== null && neu <= ganz + 0.005 ? null : neu;
-      if (zoom === null) blattbreite.ganzeSeite();
+      if (zoom === null) seitenbreite.ganzeSeite();
       return;
     }
     // Am Telefon rastet die Seitenbreite ein, statt darunter weiterzugehen
@@ -234,15 +245,15 @@
 
   // Wer die Breite des Blatts wählt, bekommt die Seite so breit (BF-36): fortlaufend über den eigenen Zoom, voll über die
   // Seitenbreite, die dem Fenster folgt (BF-157); geblättert fällt eine eigene Größe weg
-  let breiteZuvor = untrack(() => blattbreite.grenze);
+  let breiteZuvor = untrack(() => seitenbreite.grenze);
   $effect(() => {
-    const breite = blattbreite.grenze;
+    const breite = seitenbreite.grenze;
     if (breite === breiteZuvor) return;
     breiteZuvor = breite;
     untrack(() => {
       if (nurText) return;
       if (artVon(ansicht) === "blaettern") zoom = null;
-      else if (ansicht === "scroll" && blattbreite.voll) setzeAnsicht("breite");
+      else if (ansicht === "scroll" && seitenbreite.voll) setzeAnsicht("breite");
       else if (ansicht === "scroll") {
         const neu = seiten?.passend("breite") ?? null;
         if (neu) setzeZoom(neu);
@@ -333,7 +344,7 @@
   {/if}
 
   {#snippet darstellung()}
-    <PdfDarstellung {ansicht} {nurText} {mass} {papier} stufen={STUFEN} mitText={mitTextansicht} onansicht={setzeAnsicht} onzoom={zoome} onoriginalgroesse={() => setzeZoom(1)} onpapier={(p) => { papierWahl = p; merke(); }} />
+    <PdfDarstellung ansicht={gezeigteAnsicht} {nurText} {mass} {papier} stufen={STUFEN} mitText={mitTextansicht} onansicht={waehleAnsicht} onzoom={zoome} onoriginalgroesse={() => setzeZoom(1)} onpapier={(p) => { papierWahl = p; merke(); }} />
   {/snippet}
 
   {#snippet fuss()}
@@ -345,7 +356,7 @@
 
 {#snippet breitenknopf()}
   <!-- Seitenbreite mit einem Druck (BF-126, Entwurf Vorschlag A); gedrückt, solange sie gilt, ein zweiter Druck geht zurück (schalteBreite) -->
-  <Knopf text="Seitenbreite" symbol="arrows-left-right-to-line" nur frei klein gedrueckt={ansicht === "breite"} onclick={schalteBreite} />
+  <Knopf text="Seitenbreite" symbol="arrows-left-right-to-line" nur frei klein gedrueckt={ganzBreit} onclick={schalteBreite} />
 {/snippet}
 
 {#snippet ausfuelltaste()}

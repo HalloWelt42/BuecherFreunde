@@ -1,5 +1,5 @@
 // Aufteilung des Leseraums (BF-35, BF-36, BF-41): Rand für die Marken, Feld daneben, Breite des Blatts
-import { alsMass, blattbreite, BREITEN, hoechsteSeitenbreite, MARKENRAND, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
+import { alsMass, blattbreite, BREITEN, hoechsteSeitenbreite, MARKENRAND, seitenbreite, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
 import { einpassen } from "../src/lib/leser/pdf/zoom";
 
 const lage = (teil: Partial<Raumlage>): Raumlage => ({ breite: 1428, feld: 320, rand: 16, telefon: false, vollbild: false, marken: true, feldOffen: false, ...teil });
@@ -53,6 +53,17 @@ describe("Breite des Blatts", () => {
     blattbreite.wert = blattbreite.bereich.vorgabe;
     expect(BREITEN.filter(([, , b]) => b === blattbreite.grenze).map(([w]) => w)).toEqual(["mittel"]);
     expect([alsMass(720), alsMass(Infinity)]).toEqual(["720px", "100%"]);
+  });
+
+  it("folgt im PDF der Textspalte, bis dort jemand selbst wählt; die Textspalte bleibt davon unberührt", () => {
+    blattbreite.wert = 880;
+    expect([seitenbreite.grenze, seitenbreite.gewaehlt]).toEqual([880, true]);
+    seitenbreite.voll = true;
+    expect([seitenbreite.grenze, blattbreite.grenze, hoechsteSeitenbreite({ telefon: false, vollbild: false })]).toEqual([Infinity, 880, Infinity]);
+    seitenbreite.voll = false;
+    blattbreite.wert = 540;
+    expect([seitenbreite.grenze, localStorage.getItem("leser.breite.seite"), localStorage.getItem("leser.breite.seite.voll")]).toEqual([880, "880", null]);
+    blattbreite.wert = seitenbreite.wert = 720;
   });
 
   it("zählt voll auch beim Blättern nur die Breite, eine ganze Seite bleibt ganz", () => {
