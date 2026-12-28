@@ -1,5 +1,5 @@
 // Aufteilung des Leseraums (BF-35, BF-36, BF-41): Rand für die Marken, Feld daneben, Breite des Blatts
-import { alsMass, blattbreite, BREITEN, hoechsteSeitenbreite, MARKENRAND, seitenbreite, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
+import { alsMass, blattbreite, BREITEN, hoechsteSeitenbreite, MARKENRAND, platzFuersBlatt, seitenbreite, teileAuf, type Raumlage } from "../src/lib/leser/leseraum.svelte";
 import { einpassen } from "../src/lib/leser/pdf/zoom";
 
 const lage = (teil: Partial<Raumlage>): Raumlage => ({ breite: 1428, feld: 320, rand: 16, telefon: false, vollbild: false, marken: true, feldOffen: false, ...teil });
@@ -16,6 +16,17 @@ describe("Aufteilung des Leseraums", () => {
     expect(a.rechts).toBe(MARKENRAND + 320 + 10);
     // Tablet hochkant: zu schmal, das Feld schwebt darüber wie bisher
     expect(teileAuf(lage({ breite: 822, feldOffen: true })).feldDaneben).toBe(false);
+  });
+
+  it("nimmt dem Blatt beim Einstellen der Breite nichts weg: passt beides nicht nebeneinander, schwebt das Feld", () => {
+    const fenster = lage({ breite: 1143, feldOffen: true });
+    expect(teileAuf(fenster).feldDaneben).toBe(true);
+    expect(teileAuf({ ...fenster, blatt: 720 }).feldDaneben).toBe(true);
+    for (const blatt of [880, 1040, Infinity]) expect(teileAuf({ ...fenster, blatt })).toEqual({ markenrand: MARKENRAND, feldDaneben: false, rechts: MARKENRAND });
+    // Breites Fenster: beides hat Platz, nur ein volles Blatt nicht
+    expect(teileAuf(lage({ breite: 1900, feldOffen: true, blatt: 1040 })).feldDaneben).toBe(true);
+    expect(teileAuf(lage({ breite: 1900, feldOffen: true, blatt: Infinity })).feldDaneben).toBe(false);
+    expect([platzFuersBlatt(fenster), platzFuersBlatt(lage({ breite: 1143, marken: false }))]).toEqual([1077, 1111]);
   });
 
   it("ändert am Telefon und im Vollbild nichts", () => {

@@ -22,7 +22,7 @@
   import Spieler from "./Spieler.svelte";
   import Blattfeinheiten from "./Blattfeinheiten.svelte";
   import Breitenregler from "./Breitenregler.svelte";
-  import { alsMass, blattbreite, seitenbreite, teileAuf } from "../../lib/leser/leseraum.svelte";
+  import { alsMass, blattbreite, platzFuersBlatt, seitenbreite, teileAuf, type Raumlage } from "../../lib/leser/leseraum.svelte";
   import { liesAbHier } from "../../lib/leser/vorlesestart";
   import { kontext, type Angebot } from "../../lib/stand/kontextmenue.svelte";
   import Fokusfeld from "./Fokusfeld.svelte";
@@ -41,6 +41,10 @@
     onart: (art: Leseart) => void;
     /** Wirken Abstände im Satz (nicht beim PDF als Bild)? */
     satz?: boolean;
+    /** So breit soll das Blatt gerade werden; ohne Angabe die Textspalte, 0, wenn die Breite in dieser Ansicht nicht zählt */
+    blatt?: number;
+    /** Nach jeder Wahl einer Breite im Feld */
+    onbreite?: () => void;
     bereit: boolean;
     onzurueck: () => void;
     onabwahl: () => void;
@@ -53,7 +57,7 @@
     treffer?: Snippet;
     children: Snippet;
   }
-  let { sitzung, papier = "normal", grund, tinte, art, onart, satz = true, bereit, onzurueck, onabwahl, darstellung, leiste = undefined, haupttaste = undefined, fuss, treffer = undefined, children }: Eigenschaften = $props();
+  let { sitzung, papier = "normal", grund, tinte, art, onart, satz = true, blatt = undefined, onbreite = undefined, bereit, onzurueck, onabwahl, darstellung, leiste = undefined, haupttaste = undefined, fuss, treffer = undefined, children }: Eigenschaften = $props();
 
   /** Seitenrand der Bühne (--rand-seite) */
   const RAND_SEITE = 16;
@@ -64,7 +68,8 @@
   // Aufteilung des Leseraums (lib/leser/leseraum.svelte.ts): rechts Marken und Feld, links das Blatt
   let raumbreite = $state(0);
   let feldbreite = $state(0);
-  let raum = $derived(teileAuf({ breite: raumbreite, feld: feldbreite, rand: RAND_SEITE, telefon: schale.telefon, vollbild: schale.vollbild, marken: randmarken.an, feldOffen: !!sitzung.feld && bereit }));
+  let lage = $derived<Raumlage>({ breite: raumbreite, feld: feldbreite, rand: RAND_SEITE, telefon: schale.telefon, vollbild: schale.vollbild, marken: randmarken.an, feldOffen: !!sitzung.feld && bereit, blatt: sitzung.feld === "darstellung" ? (blatt ?? blattbreite.grenze) : 0 });
+  let raum = $derived(teileAuf(lage));
   let vorleseKnopf = $state<HTMLElement | null>(null);
   let vorleseZeichen = $state<HTMLElement | null>(null);
   let vorlesenOffen = $state(false);
@@ -162,7 +167,7 @@
         <h2>Schrift und Papier</h2>
         <Leseartwahl {art} {onart} />
         {@render darstellung()}
-        {#if !schale.telefon}<Breitenregler fuer={satz ? blattbreite : seitenbreite} />{/if}
+        {#if !schale.telefon}<Breitenregler fuer={satz ? blattbreite : seitenbreite} platz={platzFuersBlatt(lage)} onwahl={onbreite} />{/if}
         {#if !schale.telefon}<Blattfeinheiten {sitzung} text={satz} />{/if}
         <Leserwerkzeuge {sitzung} />
       {/if}

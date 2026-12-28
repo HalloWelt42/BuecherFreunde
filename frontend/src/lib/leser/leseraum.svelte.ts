@@ -23,6 +23,8 @@ export interface Raumlage {
   vollbild: boolean;
   marken: boolean;
   feldOffen: boolean;
+  /** So breit soll das Blatt neben dem Feld bleiben: beim Einstellen die gewählte Breite, damit jede Wahl zu sehen ist (BF-157) */
+  blatt?: number;
 }
 
 export interface Aufteilung {
@@ -34,11 +36,19 @@ export interface Aufteilung {
   rechts: number;
 }
 
+/** So breit kann das Blatt ohne offenes Feld werden */
+export function platzFuersBlatt(r: Raumlage): number {
+  if (r.telefon || r.vollbild) return r.breite;
+  return Math.max(0, r.breite - 2 * r.rand - (r.marken ? MARKENRAND : 0));
+}
+
 export function teileAuf(r: Raumlage): Aufteilung {
   if (r.telefon || r.vollbild) return { markenrand: 0, feldDaneben: false, rechts: 0 };
   const markenrand = r.marken ? MARKENRAND : 0;
   const feld = r.feld + FELDFUGE;
-  const feldDaneben = r.feldOffen && r.feld > 0 && r.breite - 2 * r.rand - markenrand - feld >= MIND_BLATT;
+  const platz = platzFuersBlatt(r);
+  const noetig = Math.max(MIND_BLATT, Math.min(r.blatt ?? 0, platz));
+  const feldDaneben = r.feldOffen && r.feld > 0 && platz - feld >= noetig;
   return { markenrand, feldDaneben, rechts: markenrand + (feldDaneben ? feld : 0) };
 }
 

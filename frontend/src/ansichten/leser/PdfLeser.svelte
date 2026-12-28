@@ -204,7 +204,6 @@
     const vorher = vorBreite;
     vorBreite = null;
     if (!telefon) seitenbreite.waehle(vorher?.breite ?? seitenbreite.wert);
-    breiteZuvor = seitenbreite.grenze;          // die Größe von vorher gilt, nicht die zur Breite passende
     setzeAnsicht(vorher?.ansicht ?? (hoechsteSeitenbreite(schale) === Infinity ? "scroll" : "breite"));
     if (vorher?.ansicht === "scroll" && vorher.zoom !== null) {
       zoom = vorher.zoom;
@@ -243,23 +242,13 @@
 
   const zoome = (richtung: 1 | -1) => setzeZoom(naechsteStufe(mass, richtung));
 
-  // Wer die Breite des Blatts wählt, bekommt die Seite so breit (BF-36): fortlaufend über den eigenen Zoom, voll über die
-  // Seitenbreite, die dem Fenster folgt (BF-157); geblättert fällt eine eigene Größe weg
-  let breiteZuvor = untrack(() => seitenbreite.grenze);
-  $effect(() => {
-    const breite = seitenbreite.grenze;
-    if (breite === breiteZuvor) return;
-    breiteZuvor = breite;
-    untrack(() => {
-      if (nurText) return;
-      if (artVon(ansicht) === "blaettern") zoom = null;
-      else if (ansicht === "scroll" && seitenbreite.voll) setzeAnsicht("breite");
-      else if (ansicht === "scroll") {
-        const neu = seiten?.passend("breite") ?? null;
-        if (neu) setzeZoom(neu);
-      }
-    });
-  });
+  // Wer eine Breite wählt, bekommt die Seite so breit (BF-36), gescrollt aus jeder Ansicht und jeder Größe heraus über die
+  // Seitenbreite, die auch dem Fenster folgt (BF-157); geblättert fällt eine eigene Größe weg
+  function nachBreite() {
+    if (nurText) return;
+    if (artVon(ansicht) === "blaettern") zoom = null;
+    else if (ansicht !== "breite") setzeAnsicht("breite");
+  }
   const zoomtaste = (richtung: 1 | -1) => (nurText ? undefined : () => zoome(richtung));
 
   const griffe: Lesegriffe = {
@@ -334,7 +323,7 @@
 <svelte:document onvisibilitychange={wiederDa} />
 <svelte:window onpageshow={(e) => e.persisted && wiederDa()} onkeydown={(e) => blaettertaste(e, art, { vor, zurueck, anfang: () => geheZu(1), ende: () => geheZu(gesamt), groesser: zoomtaste(1), kleiner: zoomtaste(-1) })} />
 
-<Leserahmen {sitzung} {papier} {art} satz={nurText} onart={setzeArt} grund={farben.bg} tinte={farben.fg} bereit={!!pdf} {onzurueck} onabwahl={abwahl} leiste={nurText ? undefined : breitenknopf} haupttaste={mitAusfuellen ? ausfuelltaste : undefined}>
+<Leserahmen {sitzung} {papier} {art} satz={nurText} blatt={nurText ? undefined : ansicht === "seite" ? 0 : seitenbreite.grenze} onbreite={nachBreite} onart={setzeArt} grund={farben.bg} tinte={farben.fg} bereit={!!pdf} {onzurueck} onabwahl={abwahl} leiste={nurText ? undefined : breitenknopf} haupttaste={mitAusfuellen ? ausfuelltaste : undefined}>
   {#if !pdf}
     <Ladehinweis {fehler} adresse={fassung.datei} name={fassung.dateiname === true ? buch.title : fassung.dateiname} onerneut={() => void lade()} />
   {:else if nurText}
