@@ -127,7 +127,7 @@ export class EpubAnzeige {
   }
 
   #geladen({ doc, index }: { doc: Document; index: number }): void {
-    setzeStil(doc, epubCss(this.darstellung, schriftCss(this.darstellung.schrift)) + this.#zusatz, this.#sprache());
+    setzeStil(doc, this.darstellung, epubCss(this.darstellung, schriftCss(this.darstellung.schrift)) + this.#zusatz, this.#sprache());
     const rahmen = doc.defaultView?.frameElement as HTMLElement | null;
     if (rahmen) rahmen.style.backgroundColor = randfarbe(this.darstellung);
     requestAnimationFrame(() => void this.zeichne(this.#markierungen));
@@ -302,7 +302,7 @@ export class EpubAnzeige {
     // Auch die Seite selbst kennt die Schrift, für die Probe im Feld
     if (d.schrift) nutzeSchrift(d.schrift);
     for (const { doc } of r.getContents()) {
-      setzeStil(doc, css, this.#sprache());
+      setzeStil(doc, d, css, this.#sprache());
       const rahmen = doc.defaultView?.frameElement as HTMLElement | null;
       if (rahmen) rahmen.style.backgroundColor = randfarbe(d);
     }

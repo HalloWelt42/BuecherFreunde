@@ -1,6 +1,7 @@
 // CSS für die Kapitelrahmen eines EPUB. Die Wahl im Leser soll über den Stilen des Buchs stehen, darum hier (und nur
 // hier) !important.
 import type { Leseart } from "../fluss/fluss";
+import { bildplatteCss, kaestenIn, kastenCss } from "./kasten";
 
 export interface Epubdarstellung {
   groesse: number;
@@ -31,14 +32,17 @@ html, body { color: ${d.fg} !important; background-color: ${blatt} !important; f
 ${schrift}
 * { color: inherit !important; border-color: ${d.fg}33 !important; }
 ${ohneGrund}
-a { color: ${d.fg} !important; text-decoration: underline !important; }
+a { text-decoration: underline !important; }
+${bildplatteCss(d.bg)}
 img, svg, video, canvas { max-width: 100% !important; height: auto !important; }
 p, li, blockquote { hyphens: auto; -webkit-hyphens: auto; }`;
 }
 
 const KENNUNG = "bf-lesestil";
 
-export function setzeStil(doc: Document, css: string, sprache: string): void {
+/** Setzt den Stil des Lesers in ein Kapitel; die Kästen des Buchs werden dafür vorher gelesen (kasten.ts) */
+export function setzeStil(doc: Document, d: Epubdarstellung, css: string, sprache: string): void {
+  const kaesten = kaestenIn(doc);
   // Silbentrennung braucht die Sprache; fehlt sie im Kapitel, gilt die des Buchs
   if (!doc.documentElement.lang) doc.documentElement.lang = sprache || "de";
   let stil = doc.getElementById(KENNUNG);
@@ -47,5 +51,5 @@ export function setzeStil(doc: Document, css: string, sprache: string): void {
     stil.id = KENNUNG;
     doc.head.append(stil);
   }
-  stil.textContent = css;
+  stil.textContent = `${css}\n${kastenCss(kaesten, d, d.blattTransparent)}`;
 }
