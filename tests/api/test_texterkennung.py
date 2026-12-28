@@ -134,6 +134,7 @@ async def test_vorrang_fuer_die_gelesenen_seiten(laufend, test_db, client, progr
     assert _reihenfolge("erkennung00vorrang")[:2] == [4, 5]             # erst die gelesene und die nächste, dann Buch für Buch
     assert sorted(_reihenfolge("erkennung00vorrang")) == [1, 2, 3, 4, 5, 6]
     assert (await client.post(f"/api/books/{scan}/texterkennung/vorrang", json={"seite": 4})).json()["wartet"] == []
+    await texterkennung.warten()                                        # auch die zweite Bitte räumt erst der Lauf im Hintergrund weg
     assert await db.fetch_one("SELECT 1 FROM texterkennung_vorrang") is None   # erledigte Bitten fallen weg
 
     eigen = await _buch(test_db, "erkennung00epub", text_pdf, [SATZ])
